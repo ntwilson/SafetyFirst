@@ -137,6 +137,8 @@ let ``Map.Result functions`` () =
   test <@ Map.Result.sequence allOk = Ok (Map.ofList [("w", 1); ("x", 2)]) @>
   test <@ Map.Result.collect okAndErr = Error (NonEmpty.assume (Map.ofList [("x", "a"); ("z", "b")])) @>
   test <@ Map.Result.collect allOk = Ok (Map.ofList [("w", 1); ("x", 2)]) @>
+  test <@ Map.Result.traverseAccumulate (withKey tenfoldIfEven) (Map.ofList keyedNumbers) = Error (NonEmpty.assume ["w: 1 is odd"; "y: 3 is odd"]) @>
+  test <@ Map.Result.traverseAccumulate (withKey tenfoldIfEven) (Map.ofList [("a", 2); ("b", 4)]) = Ok (Map.ofList [("a", 20); ("b", 40)]) @>
   test
     <@
       Map.Result.partitionMap (withKey tenfoldIfEven) (Map.ofList keyedNumbers)
@@ -159,6 +161,16 @@ let ``Map.NonEmpty.Result functions`` () =
   test <@ Map.NonEmpty.Result.sequence allOk = Ok (NonEmpty.assume (Map.ofList [("w", 1); ("x", 2)])) @>
   test <@ Map.NonEmpty.Result.collect okAndErr = Error (NonEmpty.assume (Map.ofList [("x", "a"); ("z", "b")])) @>
   test <@ Map.NonEmpty.Result.collect allOk = Ok (NonEmpty.assume (Map.ofList [("w", 1); ("x", 2)])) @>
+  test
+    <@
+      Map.NonEmpty.Result.traverseAccumulate (withKey tenfoldIfEven) (NonEmpty.assume (Map.ofList keyedNumbers))
+        = Error (NonEmpty.assume ["w: 1 is odd"; "y: 3 is odd"])
+    @>
+  test
+    <@
+      Map.NonEmpty.Result.traverseAccumulate (withKey tenfoldIfEven) (NonEmpty.assume (Map.ofList [("a", 2); ("b", 4)]))
+        = Ok (NonEmpty.assume (Map.ofList [("a", 20); ("b", 40)]))
+    @>
   test
     <@
       Map.NonEmpty.Result.partitionMap (withKey tenfoldIfEven) (NonEmpty.assume (Map.ofList keyedNumbers))

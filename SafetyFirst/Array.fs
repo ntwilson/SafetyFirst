@@ -1009,6 +1009,11 @@ let private collectResult (results : Result<_, _>[]) : Result<_[], NonEmptyArray
   | oks, [||] -> Ok oks
   | _, errs -> Error (NonEmpty errs)
 
+let private traverseAccumulateResult fn (xs : _[]) : Result<_[], NonEmptyList<_>> =
+  match partitionMapResult fn xs with
+  | oks, [||] -> Ok oks
+  | _, errs -> Error (NonEmpty (List.ofArray errs))
+
 
 /// <summary>
 /// Functions for manipulating NonEmpty Arrays
@@ -1983,6 +1988,13 @@ module NonEmpty =
       collectResult results |> Result.map NonEmpty
 
     /// <summary>
+    /// Maps each element with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+    /// otherwise an Error of every error in order.
+    /// </summary>
+    let traverseAccumulate fn (NonEmpty xs : NonEmptyArray<_>) : Result<NonEmptyArray<_>, NonEmptyList<_>> =
+      traverseAccumulateResult fn xs |> Result.map NonEmpty
+
+    /// <summary>
     /// Maps each element with <c>fn</c>, splitting the results into the Ok values and the Error values.
     /// </summary>
     let partitionMap fn (NonEmpty xs : NonEmptyArray<_>) = partitionMapResult fn xs
@@ -2059,6 +2071,12 @@ module Result =
   /// Returns Ok of all the contained values if every Result is Ok, otherwise an Error of every contained error.
   /// </summary>
   let collect (results : Result<_, _>[]) = collectResult results
+
+  /// <summary>
+  /// Maps each element with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+  /// otherwise an Error of every error in order.
+  /// </summary>
+  let traverseAccumulate fn (xs : _[]) = traverseAccumulateResult fn xs
 
   /// <summary>
   /// Maps each element with <c>fn</c>, splitting the results into the Ok values and the Error values.

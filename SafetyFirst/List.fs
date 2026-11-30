@@ -970,10 +970,12 @@ let private partitionMapResult (fn : 'a -> Result<'b, 'e>) (xs : 'a list) : 'b l
 let private traverseOption fn xs = traverseResult (fn >> Option.toResult ()) xs |> Option.ofResult
 let private traverseVOption fn xs = traverseResult (fn >> ValueOption.toResult ()) xs |> ValueOption.ofResult
 
-let private collectResult (results : Result<'a, 'e> list) : Result<'a list, NonEmptyList<'e>> =
-  match partitionMapResult id results with
+let private traverseAccumulateResult (fn : 'a -> Result<'b, 'e>) (xs : 'a list) : Result<'b list, NonEmptyList<'e>> =
+  match partitionMapResult fn xs with
   | oks, [] -> Ok oks
   | _, errs -> Error (NonEmpty errs)
+
+let private collectResult (results : Result<'a, 'e> list) = traverseAccumulateResult id results
 
 /// <summary>
 /// Functions for manipulating NonEmpty Lists
@@ -1931,6 +1933,13 @@ module NonEmpty =
       collectResult results |> Result.map NonEmpty
 
     /// <summary>
+    /// Maps each element with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+    /// otherwise an Error of every error in order.
+    /// </summary>
+    let traverseAccumulate fn (NonEmpty xs : NonEmptyList<_>) : Result<NonEmptyList<_>, NonEmptyList<_>> =
+      traverseAccumulateResult fn xs |> Result.map NonEmpty
+
+    /// <summary>
     /// Maps each element with <c>fn</c>, splitting the results into the Ok values and the Error values.
     /// </summary>
     let partitionMap fn (NonEmpty xs : NonEmptyList<_>) = partitionMapResult fn xs
@@ -2008,6 +2017,12 @@ module Result =
   /// Returns Ok of all the contained values if every Result is Ok, otherwise an Error of every contained error.
   /// </summary>
   let collect (results : Result<_, _> list) = collectResult results
+
+  /// <summary>
+  /// Maps each element with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+  /// otherwise an Error of every error in order.
+  /// </summary>
+  let traverseAccumulate fn (xs : _ list) = traverseAccumulateResult fn xs
 
   /// <summary>
   /// Maps each element with <c>fn</c>, splitting the results into the Ok values and the Error values.

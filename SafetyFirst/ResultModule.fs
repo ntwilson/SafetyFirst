@@ -184,6 +184,42 @@ module Result =
   let sequence results = traverse id results
 
   /// <summary>
+  /// Maps a sequence by some projection, splitting the results into a list of the Ok values
+  /// and a list of the Error values, each in their original order.
+  /// <c>partitionMap (fun x -> if x > 0 then Ok x else Error x) [1; -2; 3]</c> would return <c>([1; 3], [-2])</c>
+  /// </summary>
+  [<CompiledName("$notForC#_partitionMap")>]
+  let partitionMap fn (xs : _ seq) =
+    let addResult (oks, errs) x =
+      match fn x with
+      | Ok o -> (o :: oks, errs)
+      | Error e -> (oks, e :: errs)
+
+    let oks, errs = Seq.fold addResult ([], []) xs
+    (List.rev oks, List.rev errs)
+
+  /// <summary>
+  /// Splits a sequence of Results into a list of the Ok values and a list of the Error values,
+  /// each in their original order.
+  /// <c>partition [Ok 1; Error "err"; Ok 3]</c> would return <c>([1; 3], ["err"])</c>
+  /// </summary>
+  [<CompiledName("$notForC#_partition")>]
+  let partition results = partitionMap id results
+
+  /// <summary>
+  /// Maps a sequence by some projection and collects the Results into a single Result of a list.
+  /// If all of the Results are Ok, returns an Ok of the list of projected values.
+  /// If any of the Results are Error, returns an Error of every Error in order, after evaluating the whole sequence.
+  /// <c>traverseAccumulate (fun x -> if x > 0 then Ok x else Error x) [1; -2; -3]</c> would return
+  /// <c>Error</c> of the NonEmptyList <c>[-2; -3]</c>
+  /// </summary>
+  [<CompiledName("$notForC#_traverseAccumulate")>]
+  let traverseAccumulate fn xs : Result<_ list, NonEmptyList<_>> =
+    match partitionMap fn xs with
+    | oks, [] -> Ok oks
+    | _, errs -> Error (NonEmpty errs)
+
+  /// <summary>
   /// If all the Results are ok, "unwraps" the ok values and passes them
   /// to the function given, returning the result of that function.  If any Result 
   /// is error, returns the first error without calling the function given. 

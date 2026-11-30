@@ -52,7 +52,20 @@ type NonEmptyMap<'a, 'b when 'a : comparison> = NonEmpty<Map<'a, 'b>, KeyValuePa
 /// An IDictionary constrained to be non-empty. 
 /// An alias for <c>NonEmpty&lt;IDictionary&lt;'a, 'b&gt;, KeyValuePair&lt;'a, 'b&gt;&gt;</c>.
 /// </summary>
-type NonEmptyDictionary<'a, 'b when 'a : comparison> = NonEmpty<IDictionary<'a, 'b>, KeyValuePair<'a, 'b>>
+type NonEmptyDictionary<'a, 'b> = NonEmpty<IDictionary<'a, 'b>, KeyValuePair<'a, 'b>>
+
+module internal DictionaryHelpers =
+  // IDictionary DOESN'T EXPOSE ITS COMPARER, SO ONLY A CONCRETE Dictionary'S IS KEPT.
+  // FALLBACK IS STRUCTURAL, NOT Default, TO MATCH F# dict (E.G. ARRAY KEYS)
+  let comparerOf (xs : IDictionary<'k, 'v>) : IEqualityComparer<'k> =
+    match xs with
+    | :? Dictionary<'k, 'v> as d -> d.Comparer
+    | _ -> HashIdentity.Structural
+
+  let mapValues fn (xs : IDictionary<'k, 'v>) =
+    let mapped = Dictionary<'k, _> (xs.Count, comparerOf xs)
+    for KeyValue (k, v) in xs do mapped.[k] <- fn v
+    mapped
 
 [<AutoOpen>]
 module NonEmptySeqMatcher = 
@@ -106,14 +119,14 @@ type NonEmpty<'a, 'b when 'a :> 'b seq> with
   /// <summary>
   /// Map compatible with FSharpPlus, so a NonEmptyDictionary can be mapped via the |>> operator, for example
   /// </summary>
-  static member Map (NonEmpty (xs:IDictionary<_,_>), fn) : NonEmptyDictionary<_,_> = 
-    NonEmpty (dict [ for (KeyValue (k, v)) in xs -> (k, fn v) ])
+  static member Map (NonEmpty (xs:IDictionary<_,_>), fn) : NonEmptyDictionary<_,_> =
+    NonEmpty (DictionaryHelpers.mapValues fn xs :> IDictionary<_,_>)
 
   /// <summary>
   /// Map compatible with FSharpPlus, so a NonEmptyDictionary can be mapped via the |>> operator, for example
   /// </summary>
-  static member Map (NonEmpty (xs:Dictionary<_,_>), fn) : NonEmpty<Dictionary<_,_>, _> = 
-    NonEmpty (Dictionary (dict [ for (KeyValue (k, v)) in xs -> (k, fn v) ]))
+  static member Map (NonEmpty (xs:Dictionary<_,_>), fn) : NonEmpty<Dictionary<_,_>, _> =
+    NonEmpty (DictionaryHelpers.mapValues fn xs)
 
   /// <summary>
   /// Map compatible with FSharpPlus, so a NonEmptySeq can be mapped via the |>> operator, for example

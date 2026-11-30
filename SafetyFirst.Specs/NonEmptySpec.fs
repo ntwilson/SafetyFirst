@@ -1,5 +1,6 @@
 module SafetyFirst.Specs.NonEmptySpec
 
+open System.Collections.Generic
 open NUnit.Framework
 open Swensen.Unquote
 
@@ -31,3 +32,21 @@ let ``can traverse non empty collections via FSharpPlus`` () =
 
   let oks = NonEmpty.assume [1 .. 5] |> traverse Some
   test <@ oks = Some (NonEmpty.assume [1 .. 5]) @>
+
+[<Test>]
+let ``mapping a NonEmptyDictionary keeps the input Dictionary's key comparer`` () =
+  let caseInsensitive = Dictionary<string, int> (System.StringComparer.OrdinalIgnoreCase)
+  caseInsensitive.["a"] <- 1
+
+  let (NonEmpty asIDictionary) = NonEmpty.assume (caseInsensitive :> IDictionary<_, _>) |>> ((*) 10)
+  let (NonEmpty asDictionary) = NonEmpty.assume caseInsensitive |>> ((*) 10)
+
+  test <@ asIDictionary.["A"] = 10 @>
+  test <@ asDictionary.["A"] = 10 @>
+
+[<Test>]
+let ``NonEmptyDictionary keys need only equality`` () =
+  // System.Type HAS NO COMPARISON, SO THIS ONLY COMPILES WITHOUT A COMPARISON CONSTRAINT
+  let byType : NonEmptyDictionary<System.Type, int> = NonEmpty.assume (dict [ (typeof<int>, 1) ])
+  let (NonEmpty mapped) = byType |>> ((+) 1)
+  test <@ mapped.[typeof<int>] = 2 @>

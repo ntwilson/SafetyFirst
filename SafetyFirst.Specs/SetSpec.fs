@@ -28,8 +28,11 @@ let ``Set.Result functions`` () =
   test <@ Set.Result.traverse tenfoldUnlessTwo (set [1; 2; 3]) = Error "two" @>
   test <@ Set.Result.traverse tenfoldUnlessTwo Set.empty = Ok Set.empty @>
   test <@ Set.Result.sequence allOk = Ok (set [1; 2]) @>
-  test <@ Set.Result.collect okAndErr = Error (NonEmpty.assume ["a"; "b"]) @>
+  test <@ Set.Result.collect okAndErr = Error (NonEmpty.assume (set ["a"; "b"])) @>
   test <@ Set.Result.collect allOk = Ok (set [1; 2]) @>
+  test <@ Set.Result.partition okAndErr = (set [1; 2], set ["a"; "b"]) @>
+  test <@ Set.Result.traverseAccumulate tenfoldIfEven (set [1; 2; 3; 4]) = Error (NonEmpty.assume ["1 is odd"; "3 is odd"]) @>
+  test <@ Set.Result.traverseAccumulate tenfoldIfEven (set [2; 4]) = Ok (set [20; 40]) @>
 
 [<Test>]
 let ``Set.NonEmpty.Result functions`` () =
@@ -39,8 +42,11 @@ let ``Set.NonEmpty.Result functions`` () =
   test <@ Set.NonEmpty.Result.traverse tenfoldUnlessTwo (NonEmpty.assume (set [1; 0])) = Ok (NonEmpty.assume (set [0; 10])) @>
   test <@ Set.NonEmpty.Result.traverse tenfoldUnlessTwo (NonEmpty.assume (set [1; 2; 3])) = Error "two" @>
   test <@ Set.NonEmpty.Result.sequence allOk = Ok (NonEmpty.assume (set [1; 2])) @>
-  test <@ Set.NonEmpty.Result.collect okAndErr = Error (NonEmpty.assume ["a"; "b"]) @>
+  test <@ Set.NonEmpty.Result.collect okAndErr = Error (NonEmpty.assume (set ["a"; "b"])) @>
   test <@ Set.NonEmpty.Result.collect allOk = Ok (NonEmpty.assume (set [1; 2])) @>
+  test <@ Set.NonEmpty.Result.partition okAndErr = (set [1; 2], set ["a"; "b"]) @>
+  test <@ Set.NonEmpty.Result.traverseAccumulate tenfoldIfEven (NonEmpty.assume (set [1; 2; 3; 4])) = Error (NonEmpty.assume ["1 is odd"; "3 is odd"]) @>
+  test <@ Set.NonEmpty.Result.traverseAccumulate tenfoldIfEven (NonEmpty.assume (set [2; 4])) = Ok (NonEmpty.assume (set [20; 40])) @>
 
 [<Test>]
 let ``Set.Option functions`` () =

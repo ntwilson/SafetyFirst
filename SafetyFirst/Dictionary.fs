@@ -4,6 +4,7 @@ open System.Collections.Generic
 open System.Linq
 
 open SafetyFirst.ErrorTypes
+open SafetyFirst.DictionaryHelpers
 
 /// <summary>
 /// Lookup an element in the map, returning an Ok value if the element is in the domain of the map
@@ -52,13 +53,6 @@ let values (map:IDictionary<_,_>) = map.Values
 /// Tests if an element is in the domain of the dictionary.
 /// </summary>
 let containsKey key (map:IDictionary<_,_>) = map.ContainsKey key
-
-// IDictionary DOESN'T EXPOSE ITS COMPARER, SO ONLY A CONCRETE Dictionary'S IS KEPT.
-// FALLBACK IS STRUCTURAL, NOT Default, TO MATCH F# dict (E.G. ARRAY KEYS)
-let private comparerOf (xs : IDictionary<'k, 'v>) : IEqualityComparer<'k> =
-  match xs with
-  | :? Dictionary<'k, 'v> as d -> d.Comparer
-  | _ -> HashIdentity.Structural
 
 /// <summary>
 /// Builds a new collection whose elements are the results of applying the given
@@ -174,6 +168,18 @@ let private collectResult (results : IDictionary<_, Result<_, _>>) : Result<Dict
   let oks, errs = partitionMapResult (fun _ r -> r) results
   if errs.Count = 0 then Ok oks else Error (NonEmpty (errs :> IDictionary<_, _>))
 
+// Add, NOT THE INDEXER, BECAUSE Add THROWS WHEN A NON-Dictionary COMPARER IS STRICTER THAN STRUCTURAL AND KEYS COLLAPSE
+let private traverseAccumulateResult (fn : 'k -> 'a -> Result<'b, 'e>) (xs : IDictionary<'k, 'a>)
+  : Result<Dictionary<'k, 'b>, NonEmptyList<'e>> =
+  let oks = Dictionary<'k, 'b> (comparerOf xs)
+  let errs = ResizeArray<'e> ()
+  for KeyValue (key, value) in xs do
+    match fn key value with
+    | Ok y -> oks.Add(key, y)
+    | Error e -> errs.Add e
+
+  if errs.Count = 0 then Ok oks else Error (NonEmpty (List.ofSeq errs))
+
 /// <summary>
 /// Functions for dictionaries of Results, or for mapping dictionaries with Result-producing functions.
 /// </summary>
@@ -194,6 +200,13 @@ module Result =
   /// Returns Ok of all the contained values if every Result is Ok, otherwise an Error of every contained error by key.
   /// </summary>
   let collect (results : IDictionary<_, Result<_, _>>) = collectResult results
+
+  /// <summary>
+  /// Maps each binding with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+  /// otherwise an Error of every error in enumeration order.
+  /// The errors aren't keyed, so to keep a key with its error, add it in <c>fn</c> (e.g. with <c>Result.mapError</c>).
+  /// </summary>
+  let traverseAccumulate fn (xs : IDictionary<_, _>) = traverseAccumulateResult fn xs
 
   /// <summary>
   /// Maps each binding with <c>fn</c>, splitting the results into the Ok values and the Error values by key.
@@ -264,6 +277,14 @@ module NonEmpty =
     let collect (NonEmpty results : NonEmptyDictionary<_, Result<_, _>>)
       : Result<NonEmptyDictionary<_, _>, NonEmptyDictionary<_, _>> =
       collectResult results |> Result.map (fun d -> NonEmpty (d :> IDictionary<_, _>))
+
+    /// <summary>
+    /// Maps each binding with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+    /// otherwise an Error of every error in enumeration order.
+    /// The errors aren't keyed, so to keep a key with its error, add it in <c>fn</c> (e.g. with <c>Result.mapError</c>).
+    /// </summary>
+    let traverseAccumulate fn (NonEmpty xs : NonEmptyDictionary<_, _>) : Result<NonEmptyDictionary<_, _>, NonEmptyList<_>> =
+      traverseAccumulateResult fn xs |> Result.map (fun d -> NonEmpty (d :> IDictionary<_, _>))
 
     /// <summary>
     /// Maps each binding with <c>fn</c>, splitting the results into the Ok values and the Error values by key.

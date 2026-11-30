@@ -217,6 +217,10 @@ let private collectResult (results : Map<_, Result<_, _>>) : Result<Map<_, _>, N
   let oks, errs = partitionMapResult (fun _ r -> r) results
   if Map.isEmpty errs then Ok oks else Error (NonEmpty errs)
 
+let private traverseAccumulateResult fn (xs : Map<_, _>) : Result<Map<_, _>, NonEmptyList<_>> =
+  let oks, errs = partitionMapResult fn xs
+  if Map.isEmpty errs then Ok oks else Error (NonEmpty (errs |> Map.toList |> List.map snd))
+
 /// <summary>
 /// Functions for maps of Results, or for mapping maps with Result-producing functions.
 /// </summary>
@@ -237,6 +241,13 @@ module Result =
   /// Returns Ok of all the contained values if every Result is Ok, otherwise an Error of every contained error by key.
   /// </summary>
   let collect (results : Map<_, Result<_, _>>) = collectResult results
+
+  /// <summary>
+  /// Maps each binding with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+  /// otherwise an Error of every error in key order.
+  /// The errors aren't keyed, so to keep a key with its error, add it in <c>fn</c> (e.g. with <c>Result.mapError</c>).
+  /// </summary>
+  let traverseAccumulate fn (xs : Map<_, _>) = traverseAccumulateResult fn xs
 
   /// <summary>
   /// Maps each binding with <c>fn</c>, splitting the results into the Ok values and the Error values by key.
@@ -306,6 +317,14 @@ module NonEmpty =
     /// </summary>
     let collect (NonEmpty results : NonEmptyMap<_, Result<_, _>>) : Result<NonEmptyMap<_, _>, NonEmptyMap<_, _>> =
       collectResult results |> Result.map NonEmpty
+
+    /// <summary>
+    /// Maps each binding with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+    /// otherwise an Error of every error in key order.
+    /// The errors aren't keyed, so to keep a key with its error, add it in <c>fn</c> (e.g. with <c>Result.mapError</c>).
+    /// </summary>
+    let traverseAccumulate fn (NonEmpty xs : NonEmptyMap<_, _>) : Result<NonEmptyMap<_, _>, NonEmptyList<_>> =
+      traverseAccumulateResult fn xs |> Result.map NonEmpty
 
     /// <summary>
     /// Maps each binding with <c>fn</c>, splitting the results into the Ok values and the Error values by key.

@@ -554,6 +554,20 @@ let ``collects sequences of Results into a Result of a sequence of values`` () =
     
   test <@ ans = Error "failed in the middle" && x = 3 @>
 
+[<Test>]
+let ``partitions sequences of Results into lists of the Ok values and the Error values`` () =
+  test <@ Result.partition (seq [Ok 1; Error "a"; Ok 2; Error "b"]) = ([1; 2], ["a"; "b"]) @>
+  test <@ Result.partition (Seq.empty : Result<int, string> seq) = ([], []) @>
+  test <@ Result.partitionMap (fun x -> if x % 2 = 0 then Ok (x * 10) else Error x) [| 1; 2; 3; 4 |] = ([20; 40], [1; 3]) @>
+
+[<Test>]
+let ``traverseAccumulate maps a sequence into a Result of every value or every error`` () =
+  let tenfoldIfEven x = if x % 2 = 0 then Ok (x * 10) else Error x
+
+  test <@ Result.traverseAccumulate tenfoldIfEven (seq [1; 2; 3; 4]) = Error (NonEmpty.assume [1; 3]) @>
+  test <@ Result.traverseAccumulate tenfoldIfEven [| 2; 4 |] = Ok [20; 40] @>
+  test <@ Result.traverseAccumulate tenfoldIfEven Seq.empty = Ok [] @>
+
 type PretendError = PretendError
 
 [<Test>]
