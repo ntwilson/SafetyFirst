@@ -338,6 +338,8 @@ let ``List.Result functions`` () =
   test <@ List.Result.sequence allOk = Ok [1; 2] @>
   test <@ List.Result.collect okAndErr = Error (NonEmpty.assume ["a"; "b"]) @>
   test <@ List.Result.collect allOk = Ok [1; 2] @>
+  test <@ List.Result.traverseAccumulate tenfoldIfEven [1; 2; 3; 4] = Error (NonEmpty.assume ["1 is odd"; "3 is odd"]) @>
+  test <@ List.Result.traverseAccumulate tenfoldIfEven [2; 4] = Ok [20; 40] @>
   test <@ List.Result.partitionMap tenfoldIfEven [1; 2; 3; 4] = ([20; 40], ["1 is odd"; "3 is odd"]) @>
   test <@ List.Result.partition okAndErr = ([1; 2], ["a"; "b"]) @>
 
@@ -349,6 +351,8 @@ let ``List.NonEmpty.Result functions`` () =
   test <@ List.NonEmpty.Result.sequence (NonEmpty.assume allOk) = Ok (NonEmpty.assume [1; 2]) @>
   test <@ List.NonEmpty.Result.collect (NonEmpty.assume okAndErr) = Error (NonEmpty.assume ["a"; "b"]) @>
   test <@ List.NonEmpty.Result.collect (NonEmpty.assume allOk) = Ok (NonEmpty.assume [1; 2]) @>
+  test <@ List.NonEmpty.Result.traverseAccumulate tenfoldIfEven (NonEmpty.assume [1; 2; 3; 4]) = Error (NonEmpty.assume ["1 is odd"; "3 is odd"]) @>
+  test <@ List.NonEmpty.Result.traverseAccumulate tenfoldIfEven (NonEmpty.assume [2; 4]) = Ok (NonEmpty.assume [20; 40]) @>
   test <@ List.NonEmpty.Result.partitionMap tenfoldIfEven (NonEmpty.assume [1; 2; 3; 4]) = ([20; 40], ["1 is odd"; "3 is odd"]) @>
   test <@ List.NonEmpty.Result.partition (NonEmpty.assume okAndErr) = ([1; 2], ["a"; "b"]) @>
 

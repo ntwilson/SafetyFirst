@@ -1,3 +1,23 @@
+# Version 5.6.0
+
+## New features:
+
+- Adds `traverseAccumulate` to the `Result` module and to every nested `Result` module (e.g., `List.Result`, `Map.NonEmpty.Result`). `Result.traverseAccumulate` takes any sequence and returns an Ok of a list. Like `traverse`, it maps with a Result-producing function, but it evaluates every element and returns an Error of every error encountered instead of stopping at the first. The errors are always a `NonEmptyList<'e>`, in the order they were encountered (key order for Map, enumeration order for Dictionary). The Map and Dictionary versions pass the key to the function.
+
+- Adds `Result.partition` and `Result.partitionMap`, which split a sequence of Results (or a sequence mapped with a Result-producing function) into a list of the Ok values and a list of the Error values.
+
+- `NonEmptyDictionary` keys no longer need to support comparison, only equality, like the keys of a `Dictionary`.
+
+- Adds `Set.Result.partition` and `Set.NonEmpty.Result.partition`, which split a set of Results into a set of the Ok values and a set of the Error values. There's no Set `partitionMap`, since distinct elements could map to equal errors, which the set would silently merge. Prefer `Result.partitionMap`, and convert one or both sides to sets to ensure all of the merging is done explicitly.
+
+## Breaking changes:
+
+- `Set.Result.collect` and `Set.NonEmpty.Result.collect` now return their errors as a `NonEmptySet<'e>` rather than a `NonEmptyList<'e>`, so every `<Collection>.Result.collect` returns its errors in the same collection type as its input. To keep every error without merging equal errors, use `traverseAccumulate`.
+
+## Bug fixes:
+
+- Mapping a `NonEmptyDictionary` via FSharpPlus (e.g., `|>>`) now keeps the input's key comparer when the input is a `Dictionary`, as `Dictionary.map` does. As a result, mapping a `NonEmpty<IDictionary<_, _>, _>` now returns a `Dictionary` underneath rather than a read-only dictionary.
+
 # Version 5.5.0
 
 ## New features:

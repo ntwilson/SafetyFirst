@@ -307,6 +307,8 @@ let ``Array.Result functions`` () =
   test <@ Array.Result.sequence allOk = Ok [|1; 2|] @>
   test <@ Array.Result.collect okAndErr = Error (NonEmpty.assume [|"a"; "b"|]) @>
   test <@ Array.Result.collect allOk = Ok [|1; 2|] @>
+  test <@ Array.Result.traverseAccumulate tenfoldIfEven [|1; 2; 3; 4|] = Error (NonEmpty.assume ["1 is odd"; "3 is odd"]) @>
+  test <@ Array.Result.traverseAccumulate tenfoldIfEven [|2; 4|] = Ok [|20; 40|] @>
   test <@ Array.Result.partitionMap tenfoldIfEven [|1; 2; 3; 4|] = ([|20; 40|], [|"1 is odd"; "3 is odd"|]) @>
   test <@ Array.Result.partition okAndErr = ([|1; 2|], [|"a"; "b"|]) @>
 
@@ -321,6 +323,8 @@ let ``Array.NonEmpty.Result functions`` () =
   test <@ Array.NonEmpty.Result.sequence allOk = Ok (NonEmpty.assume [|1; 2|]) @>
   test <@ Array.NonEmpty.Result.collect okAndErr = Error (NonEmpty.assume [|"a"; "b"|]) @>
   test <@ Array.NonEmpty.Result.collect allOk = Ok (NonEmpty.assume [|1; 2|]) @>
+  test <@ Array.NonEmpty.Result.traverseAccumulate tenfoldIfEven (NonEmpty.assume [|1; 2; 3; 4|]) = Error (NonEmpty.assume ["1 is odd"; "3 is odd"]) @>
+  test <@ Array.NonEmpty.Result.traverseAccumulate tenfoldIfEven (NonEmpty.assume [|2; 4|]) = Ok (NonEmpty.assume [|20; 40|]) @>
   test <@ Array.NonEmpty.Result.partitionMap tenfoldIfEven (NonEmpty.assume [|1; 2; 3; 4|]) = ([|20; 40|], [|"1 is odd"; "3 is odd"|]) @>
   test <@ Array.NonEmpty.Result.partition okAndErr = ([|1; 2|], [|"a"; "b"|]) @>
 

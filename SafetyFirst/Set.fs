@@ -53,15 +53,27 @@ let private traverseResult (fn : 'a -> Result<'b, 'e>) (xs : Set<'a>) : Result<S
 let private traverseOption fn xs = traverseResult (fn >> Option.toResult ()) xs |> Option.ofResult
 let private traverseVOption fn xs = traverseResult (fn >> ValueOption.toResult ()) xs |> ValueOption.ofResult
 
-let private collectResult (results : Set<Result<'a, 'e>>) : Result<Set<'a>, NonEmptyList<'e>> =
-  let addResult (oks, errs) result =
-    match result with
+let private traverseAccumulateResult (fn : 'a -> Result<'b, 'e>) (xs : Set<'a>) : Result<Set<'b>, NonEmptyList<'e>> =
+  let addResult (oks, errs) x =
+    match fn x with
     | Ok y -> (Set.add y oks, errs)
     | Error e -> (oks, e :: errs)
 
-  match Set.fold addResult (Set.empty, []) results with
-  | oks, [] -> Ok oks
-  | _, errs -> Error (NonEmpty (List.rev errs))
+  match Set.fold addResult (Set.empty, []) xs with
+  | oks, Empty -> Ok oks
+  | _, NotEmpty errs -> Error (List.NonEmpty.rev errs)
+
+let private partitionResults (results : Set<Result<'a, 'e>>) : Set<'a> * Set<'e> =
+  let addResult (oks, errs) result =
+    match result with
+    | Ok y -> (Set.add y oks, errs)
+    | Error e -> (oks, Set.add e errs)
+
+  Set.fold addResult (Set.empty, Set.empty) results
+
+let private collectResult (results : Set<Result<'a, 'e>>) : Result<Set<'a>, NonEmptySet<'e>> =
+  let oks, errs = partitionResults results
+  if Set.isEmpty errs then Ok oks else Error (NonEmpty errs)
 
 module NonEmpty =
 
@@ -409,9 +421,25 @@ module NonEmpty =
 
     /// <summary>
     /// Returns Ok of all the contained values if every Result is Ok, otherwise an Error of every contained error.
+    /// Be aware that a Set of Result will merge any equal errors. If you created a Set of Result to call this function,
+    /// consider calling <c>Set.Result.traverseAccumulate</c> to keep equal Errors separate.
     /// </summary>
-    let collect (NonEmpty results : NonEmptySet<Result<_, _>>) : Result<NonEmptySet<_>, NonEmptyList<_>> =
+    let collect (NonEmpty results : NonEmptySet<Result<_, _>>) : Result<NonEmptySet<_>, NonEmptySet<_>> =
       collectResult results |> Result.map NonEmpty
+
+    /// <summary>
+    /// Maps each element with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+    /// otherwise an Error of every error in element order.
+    /// </summary>
+    let traverseAccumulate fn (NonEmpty xs : NonEmptySet<_>) : Result<NonEmptySet<_>, NonEmptyList<_>> =
+      traverseAccumulateResult fn xs |> Result.map NonEmpty
+
+    /// <summary>
+    /// Splits the Results into the Ok values and the Error values. Be aware that a Set of Result will
+    /// merge any equal errors. If you created a Set of Result to call this function, consider calling
+    /// <c>Result.partition</c> and converting one or both sides of the output to a Set.
+    /// </summary>
+    let partition (NonEmpty results : NonEmptySet<Result<_, _>>) = partitionResults results
 
   /// <summary>
   /// Functions for NonEmpty sets of Options, or for mapping NonEmpty sets with Option-producing functions.
@@ -467,8 +495,23 @@ module Result =
 
   /// <summary>
   /// Returns Ok of all the contained values if every Result is Ok, otherwise an Error of every contained error.
+  /// Be aware that a Set of Result will merge any equal errors. If you created a Set of Result to call this function,
+  /// consider calling <c>Set.Result.traverseAccumulate</c> to keep equal Errors separate.
   /// </summary>
-  let collect (results : Set<Result<_, _>>) : Result<Set<_>, NonEmptyList<_>> = collectResult results
+  let collect (results : Set<Result<_, _>>) : Result<Set<_>, NonEmptySet<_>> = collectResult results
+
+  /// <summary>
+  /// Maps each element with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
+  /// otherwise an Error of every error in element order.
+  /// </summary>
+  let traverseAccumulate fn (xs : Set<_>) = traverseAccumulateResult fn xs
+
+  /// <summary>
+  /// Splits the Results into the Ok values and the Error values. Be aware that a Set of Result will
+  /// merge any equal errors. If you created a Set of Result to call this function, consider calling
+  /// <c>Result.partition</c> and converting one or both sides of the output to a Set.
+  /// </summary>
+  let partition (results : Set<Result<_, _>>) = partitionResults results
 
 /// <summary>
 /// Functions for sets of Options, or for mapping sets with Option-producing functions.

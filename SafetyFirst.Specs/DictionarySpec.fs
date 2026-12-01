@@ -32,6 +32,16 @@ let ``Dictionary.Result functions`` () =
   test <@ Dictionary.Result.collect allOk |> Result.map toPairs = Ok [("w", 1); ("x", 2)] @>
   test
     <@
+      Dictionary.Result.traverseAccumulate (withKey tenfoldIfEven) (dict keyedNumbers) |> Result.map toPairs
+        = Error (NonEmpty.assume ["w: 1 is odd"; "y: 3 is odd"])
+    @>
+  test
+    <@
+      Dictionary.Result.traverseAccumulate (withKey tenfoldIfEven) (dict [("a", 2); ("b", 4)]) |> Result.map toPairs
+        = Ok [("a", 20); ("b", 40)]
+    @>
+  test
+    <@
       Dictionary.Result.partitionMap (withKey tenfoldIfEven) (dict keyedNumbers) |> both
         = ([("x", 20); ("z", 40)], [("w", "w: 1 is odd"); ("y", "y: 3 is odd")])
     @>
@@ -62,6 +72,16 @@ let ``Dictionary.NonEmpty.Result functions`` () =
   test <@ Dictionary.NonEmpty.Result.collect allOk |> Result.map nonEmptyPairs = Ok [("w", 1); ("x", 2)] @>
   test
     <@
+      Dictionary.NonEmpty.Result.traverseAccumulate (withKey tenfoldIfEven) (NonEmpty.assume (dict keyedNumbers))
+      |> Result.map nonEmptyPairs = Error (NonEmpty.assume ["w: 1 is odd"; "y: 3 is odd"])
+    @>
+  test
+    <@
+      Dictionary.NonEmpty.Result.traverseAccumulate (withKey tenfoldIfEven) (NonEmpty.assume (dict [("a", 2); ("b", 4)]))
+      |> Result.map nonEmptyPairs = Ok [("a", 20); ("b", 40)]
+    @>
+  test
+    <@
       Dictionary.NonEmpty.Result.partitionMap (withKey tenfoldIfEven) (NonEmpty.assume (dict keyedNumbers)) |> both
         = ([("x", 20); ("z", 40)], [("w", "w: 1 is odd"); ("y", "y: 3 is odd")])
     @>
@@ -74,10 +94,12 @@ let ``Dictionary functions keep the input Dictionary's key comparer`` () =
 
   let mapped = Dictionary.map (fun _ x -> x * 10) caseInsensitive
   let traversed = Dictionary.Result.traverse (withKey tenfoldIfEven) caseInsensitive
+  let accumulated = Dictionary.Result.traverseAccumulate (withKey tenfoldIfEven) caseInsensitive
   let oks, errs = Dictionary.Result.partitionMap (withKey tenfoldIfEven) caseInsensitive
 
   test <@ mapped.ContainsKey "A" @>
   test <@ traversed |> Result.map (fun d -> d.ContainsKey "A") = Ok true @>
+  test <@ accumulated |> Result.map (fun d -> d.ContainsKey "A") = Ok true @>
   test <@ oks.ContainsKey "A" && errs.Comparer = (System.StringComparer.OrdinalIgnoreCase :> IEqualityComparer<string>) @>
 
 [<Test>]

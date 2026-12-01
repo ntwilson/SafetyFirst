@@ -43,6 +43,65 @@ Use these when an error can't be handled and should crash with context.
   - Create with `PositiveInt.verify : int -> PositiveInt option`, `PositiveInt.assume` (throws), or the active patterns `Positive | Negative | Zero` and `Natural | NonNatural`.
   - Collection functions that take them need no `Result`: `chunksOf` (`chunkBySize`), `splitIntoN` (`splitInto`), `window` (`windowed`). `drop` takes a `NaturalInt` in `FSeq` and the `NonEmpty` modules; `Seq`/`List`/`Array.drop` take an `int` and act like `skipLenient` (dropping too many returns empty).
 
+### Additional operations
+
+SafetyFirst adds some additional functionality to data type modules that aren't available through FSharp.Core. These include:
+
+**Splitting and slicing** (`Seq`, `List`, `Array`, `FSeq`, `InfiniteSeq`, and their `NonEmpty` modules):
+
+- `split splitAfter xs` cuts after each element matching the predicate, keeping it at the end of its chunk: `List.split ((=) 100) [1;2;100;100;3]` gives `[[1;2;100];[100];[3]]`. Chunks are `NonEmpty`.
+- `splitPairwise splitBetween xs` cuts between adjacent elements `a, b` where `splitBetween a b` is true: `List.splitPairwise (=) [0;1;1;2;2;2]` gives `[[0;1];[1;2];[2];[2]]`. `Seq.split`/`Seq.splitPairwise` are O(N*K); convert finite input to a list or array first.
+- `takeUntilIncluding pred` takes through the first match (inclusive); the whole sequence if none matches. `skipUntilIncluding pred` skips through the first match; empty if none matches.
+- `skipLenient n` / `drop n` skip up to `n` elements without throwing.
+- `group projection` is `groupBy` with each group as a `NonEmpty`.
+- `zipShortest` (`List`, `Array`) zips, truncating to the shorter input.
+- `Seq.isHungAfter n xs` throws once more than `n` elements are consumed, to guard against infinite sequences that never yield a result.
+
+**Result** (module `Result`):
+
+- `traverse fn xs` / `sequence xs`: Ok of a list of all values, or the first Error (stops evaluating at it). Takes any `seq`.
+- `collect xs`: Ok of all values, or Error of the list of *every* error.
+- `traverseAccumulate fn xs : Result<'b list, NonEmptyList<'e>>`: like `traverse`, but evaluates everything and returns every error.
+- `partitionMap fn xs` / `partition xs`: `(oks list, errors list)`.
+- `map2`/`map3`/`map4`/`mapAll` and `bind2`/`bind3`/`bind4`/`bindAll`: combine several Results, short-circuiting on the first Error.
+- `createContext ctx r` / `addContext ctx r`: wrap the error with a context message.
+- `isOk`, `isError`, `ifOk f`, `ifError f`, `defaultValue`, `defaultWith`, `unlessErr`.
+- `ofOption err`, `ofOptionWith errThunk`, `toOption`; `ofCs`/`toCs` convert to and from the C# `Result`.
+
+**Option / ValueOption**:
+
+- `Option.traverse fn xs` / `Option.sequence xs`: Some of a list of all values, or None (stops at the first None).
+- `Option.collect` / `ValueOption.collect`: same result as `sequence`, but forces the whole input first.
+- `ofFloat` (None for NaN), `ofResult`, `toResult err`, `toResultWith errThunk`, and `Option.ofVOption`/`toVOption`, `ValueOption.ofOption`/`toOption`.
+
+**Per-collection traversal**: `List.Result`, `Array.Result`, `Set.Result`, `Map.Result` and `Dictionary.Result` (and the `NonEmpty.Result` submodules of each) hold `traverse`, `sequence`, `collect`, `traverseAccumulate`, `partition` and (except `Set`) `partitionMap`, returning the input collection type instead of a list. `Map.Result.traverse` maps over key/value bindings. Matching `.Option` and `.ValueOption` submodules hold `traverse` and `sequence`.
+
+**Map / Dictionary**:
+
+- `Map.keys` returns a `Set`.
+- `Map.choose selector`, and `Map.choose2 fn left right` which combines two maps over the union of keys, passing `option` for a missing side.
+- `Map.map2Intersection fn` / `Map.zipIntersection` combine two maps over shared keys only. (`Map.map2'`/`zip'` instead error with `MismatchingKeys`.)
+- `Dictionary.count`, `keys`, `values`, `containsKey`, and `map fn` (keeps the source key comparer).
+- `DictSafe` (errors on duplicate keys) and `DictLenient` (last value wins) build an `IDictionary`, alongside FSharp.Core's `dict`.
+
+**NonEmpty**: `appendL`/`appendR` (and `Set.NonEmpty`'s `unionL`/`intersectL`/`isSubsetL`, ...) take one `NonEmpty` and one plain collection; the suffix marks which side is `NonEmpty`. `List.NonEmpty.cons`, `create`, `singleton`.
+
+**String**: `String.split delims text : NonEmptyArray<string>` and `String.splitNoEmptyEntries`.
+
+### Numeric conversions
+
+The FSharp.Core conversion functions (`int`, `byte`, `int16`, `int64`, `float`, `float32`, ...) are partial: they throw when parsing a bad string (`int "abc"`) and silently overflow on out-of-range numbers. If the project is using SafetyFirst.Strict, it will flag all of them as warnings, even widening ones like `float 3`. SafetyFirst offers these members via `open SafetyFirst`, on the target type:
+
+- Narrowing (`Byte.*OfInt16/OfInt32/OfInt64/OfFloat`, `Int16.*OfInt32/OfInt64/OfFloat`, `Int32.*OfInt64/OfFloat`, `Int64.*OfFloat`, `Float32.*OfFloat`) comes in three variants:
+  - `tryOf...` returns `None` when out of range (or NaN): `Int32.tryOfFloat 3.7 = Some 3`.
+  - `unsafeOf...` throws `OverflowException` when out of range: `Int32.unsafeOfFloat 3.7 = 3`.
+  - `uncheckedOf...` overflows silently, exactly like `int` etc.
+- Float-to-integer conversions truncate toward zero, like `int`. Round first (`round x |> Int32.tryOfFloat`) if that's not what you want.
+- Widening conversions can't fail and have a single `of...` member: `Int64.ofInt32`, `Int32.ofByte`, `Float.ofInt32`, `Float.ofFloat32`, ...
+- Parsing strings: SafetyFirst has no parsers. Use another method.
+- From C#: extension methods on the source type, `i.ToByteSafe()` (returns `Result<byte, OverflowException>`), `ToByteUnsafe()`, `ToByteUnchecked()`, and the same for other targets.
+
+
 ## Using it from C#
 
 - `using SafetyFirst;` for LINQ extensions on `IEnumerable<T>`: `AggregateSafe`, `AverageSafe`, `ElementAtSafe`, `FirstSafe`, `LastSafe`, `MaxSafe`, `MinSafe`, `SingleSafe`, `ZipSafe`, plus `IDictionary.FindSafe` and `.Finite()`.
@@ -161,10 +220,10 @@ result
 ### Result
 
 ```
-createContext, addContext, bind2, bind3, bind4, collect, traverse, sequence, bindAll, map2, map3
-map4, mapAll, isOk, isError, ifOk, ifError, defaultValue, defaultWith, unless, unlessErr, expect
-ofCs, toCs, ofOption, ofOptionWith, toOption, Bind, Bind2, Bind3, Bind4, Traverse, Sequence, BindAll
-Map, Map2, Map3, Map4, MapAll, Ok, Error, FromFs, Collect
+createContext, addContext, bind2, bind3, bind4, collect, traverse, sequence, partitionMap, partition
+traverseAccumulate, bindAll, map2, map3, map4, mapAll, isOk, isError, ifOk, ifError, defaultValue
+defaultWith, unless, unlessErr, expect, ofCs, toCs, ofOption, ofOptionWith, toOption, Bind, Bind2
+Bind3, Bind4, Traverse, Sequence, BindAll, Map, Map2, Map3, Map4, MapAll, Ok, Error, FromFs, Collect
 ```
 
 ### FsResultExtensions
@@ -292,7 +351,7 @@ skipWhile, sortWith, scanBack, mapFold, mapFoldBack, zipper
 ### List.NonEmpty.Result
 
 ```
-traverse, sequence, collect, partitionMap, partition
+traverse, sequence, collect, traverseAccumulate, partitionMap, partition
 ```
 
 ### List.NonEmpty.Option
@@ -310,7 +369,7 @@ traverse, sequence
 ### List.Result
 
 ```
-traverse, sequence, collect, partitionMap, partition
+traverse, sequence, collect, traverseAccumulate, partitionMap, partition
 ```
 
 ### List.Option
@@ -353,7 +412,7 @@ choose, takeWhile, skipWhile, sortWith, scanBack, mapFold, mapFoldBack, zipper
 ### Array.NonEmpty.Result
 
 ```
-traverse, sequence, collect, partitionMap, partition
+traverse, sequence, collect, traverseAccumulate, partitionMap, partition
 ```
 
 ### Array.NonEmpty.Option
@@ -371,7 +430,7 @@ traverse, sequence
 ### Array.Result
 
 ```
-traverse, sequence, collect, partitionMap, partition
+traverse, sequence, collect, traverseAccumulate, partitionMap, partition
 ```
 
 ### Array.Option
@@ -407,7 +466,7 @@ toNonEmptyList, toSeq, toNonEmptySeq, union, unionL, unionR, unionMany
 ### Set.NonEmpty.Result
 
 ```
-traverse, sequence, collect
+traverse, sequence, collect, traverseAccumulate, partition
 ```
 
 ### Set.NonEmpty.Option
@@ -425,7 +484,7 @@ traverse, sequence
 ### Set.Result
 
 ```
-traverse, sequence, collect
+traverse, sequence, collect, traverseAccumulate, partition
 ```
 
 ### Set.Option
@@ -451,7 +510,7 @@ map2Safe/map2'/tryMap2, zipSafe/zip'/tryZip, zipper
 ### Map.Result
 
 ```
-traverse, sequence, collect, partitionMap, partition
+traverse, sequence, collect, traverseAccumulate, partitionMap, partition
 ```
 
 ### Map.Option
@@ -469,7 +528,7 @@ traverse, sequence
 ### Map.NonEmpty.Result
 
 ```
-traverse, sequence, collect, partitionMap, partition
+traverse, sequence, collect, traverseAccumulate, partitionMap, partition
 ```
 
 ### Map.NonEmpty.Option
@@ -494,7 +553,7 @@ ofArraySafe/ofArray'/tryOfArray, ofSeqSafe/ofSeq'/tryOfSeq
 ### Dictionary.Result
 
 ```
-traverse, sequence, collect, partitionMap, partition
+traverse, sequence, collect, traverseAccumulate, partitionMap, partition
 ```
 
 ### Dictionary.Option
@@ -512,7 +571,7 @@ traverse, sequence
 ### Dictionary.NonEmpty.Result
 
 ```
-traverse, sequence, collect, partitionMap, partition
+traverse, sequence, collect, traverseAccumulate, partitionMap, partition
 ```
 
 ### Dictionary.NonEmpty.Option
