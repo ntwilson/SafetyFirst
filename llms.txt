@@ -90,7 +90,7 @@ SafetyFirst adds some additional functionality to data type modules that aren't 
 
 ### Numeric conversions
 
-The FSharp.Core conversion functions (`int`, `byte`, `int16`, `int64`, `float`, `float32`, ...) are partial: they throw when parsing a bad string (`int "abc"`) and silently overflow on out-of-range numbers. SafetyFirst.Strict flags all of them, even widening ones like `float 3`. Use these static members instead. They come from `open SafetyFirst`, on the target type:
+The FSharp.Core conversion functions (`int`, `byte`, `int16`, `int64`, `float`, `float32`, ...) are partial: they throw when parsing a bad string (`int "abc"`) and silently overflow on out-of-range numbers. If the project is using SafetyFirst.Strict, it will flag all of them as warnings, even widening ones like `float 3`. SafetyFirst offers these  members via `open SafetyFirst`, on the target type:
 
 - Narrowing (`Byte.*OfInt16/OfInt32/OfInt64/OfFloat`, `Int16.*OfInt32/OfInt64/OfFloat`, `Int32.*OfInt64/OfFloat`, `Int64.*OfFloat`, `Float32.*OfFloat`) comes in three variants:
   - `tryOf...` returns `None` when out of range (or NaN): `Int32.tryOfFloat 3.7 = Some 3`.
@@ -98,7 +98,7 @@ The FSharp.Core conversion functions (`int`, `byte`, `int16`, `int64`, `float`, 
   - `uncheckedOf...` overflows silently, exactly like `int` etc.
 - Float-to-integer conversions truncate toward zero, like `int`. Round first (`round x |> Int32.tryOfFloat`) if that's not what you want.
 - Widening conversions can't fail and have a single `of...` member: `Int64.ofInt32`, `Int32.ofByte`, `Float.ofInt32`, `Float.ofFloat32`, ...
-- Parsing strings: SafetyFirst has no parsers; use .NET's `TryParse` (`match Int32.TryParse s with | true, n -> Some n | _ -> None`).
+- Parsing strings: SafetyFirst has no parsers. Use another method.
 - From C#: extension methods on the source type, `i.ToByteSafe()` (returns `Result<byte, OverflowException>`), `ToByteUnsafe()`, `ToByteUnchecked()`, and the same for other targets.
 
 

@@ -972,8 +972,8 @@ let private traverseVOption fn xs = traverseResult (fn >> ValueOption.toResult (
 
 let private traverseAccumulateResult (fn : 'a -> Result<'b, 'e>) (xs : 'a list) : Result<'b list, NonEmptyList<'e>> =
   match partitionMapResult fn xs with
-  | oks, [] -> Ok oks
-  | _, errs -> Error (NonEmpty errs)
+  | oks, Empty -> Ok oks
+  | _, NotEmpty errs -> Error errs
 
 let private collectResult (results : Result<'a, 'e> list) = traverseAccumulateResult id results
 

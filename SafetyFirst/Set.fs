@@ -60,8 +60,8 @@ let private traverseAccumulateResult (fn : 'a -> Result<'b, 'e>) (xs : Set<'a>) 
     | Error e -> (oks, e :: errs)
 
   match Set.fold addResult (Set.empty, []) xs with
-  | oks, [] -> Ok oks
-  | _, errs -> Error (NonEmpty (List.rev errs))
+  | oks, Empty -> Ok oks
+  | _, NotEmpty errs -> Error (List.NonEmpty.rev errs)
 
 let private partitionResults (results : Set<Result<'a, 'e>>) : Set<'a> * Set<'e> =
   let addResult (oks, errs) result =

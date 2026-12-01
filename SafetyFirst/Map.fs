@@ -245,7 +245,6 @@ module Result =
   /// <summary>
   /// Maps each binding with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
   /// otherwise an Error of every error in key order.
-  /// The errors aren't keyed, so to keep a key with its error, add it in <c>fn</c> (e.g. with <c>Result.mapError</c>).
   /// </summary>
   let traverseAccumulate fn (xs : Map<_, _>) = traverseAccumulateResult fn xs
 
@@ -321,7 +320,6 @@ module NonEmpty =
     /// <summary>
     /// Maps each binding with <c>fn</c>, returning Ok of all the mapped values if every mapping is Ok,
     /// otherwise an Error of every error in key order.
-    /// The errors aren't keyed, so to keep a key with its error, add it in <c>fn</c> (e.g. with <c>Result.mapError</c>).
     /// </summary>
     let traverseAccumulate fn (NonEmpty xs : NonEmptyMap<_, _>) : Result<NonEmptyMap<_, _>, NonEmptyList<_>> =
       traverseAccumulateResult fn xs |> Result.map NonEmpty
