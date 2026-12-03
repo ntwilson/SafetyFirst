@@ -107,6 +107,15 @@ type FiniteFloat = private FiniteFloat of float with
 
   static member op_Implicit (FiniteFloat f) : float = f
 
+  /// <summary>The underlying float, e.g. for typed format specifiers like <c>$"%.2f{x.Value}"</c>.</summary>
+  member this.Value = let (FiniteFloat f) = this in f
+
+  override this.ToString () = let (FiniteFloat f) = this in f.ToString ()
+
+  // Enables .NET format strings like <c>$"{x:F2}"</c>.  Typed specifiers like <c>%g</c> still require a <c>float</c>.
+  interface IFormattable with
+    member this.ToString (format, provider) = let (FiniteFloat f) = this in f.ToString (format, provider)
+
 [<AutoOpen>]
 module FiniteFloatMatchers =
   let (|FiniteFloat|) (FiniteFloat f) = f

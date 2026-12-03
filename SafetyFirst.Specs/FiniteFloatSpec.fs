@@ -152,3 +152,18 @@ let ``checked exponentiation throws when the result is not finite`` () =
   raises<System.DivideByZeroException> <@ 0R **! -1R @>
   raises<System.OverflowException> <@ 10R **! 400R @>
   raises<System.ArgumentException> <@ 2R **! nan @>
+
+[<Test>]
+let ``formats like the underlying float`` () =
+  let inv = System.Globalization.CultureInfo.InvariantCulture
+  test <@ (ff 1.5).ToString () = (1.5).ToString () @>
+  test <@ (ff 3.14159 :> System.IFormattable).ToString ("F2", inv) = "3.14" @>
+  test <@ System.String.Format (inv, "{0:G3}", ff 1234.5) = "1.23E+03" @>
+  test <@ $"{(ff 3.14159):F2}" = "3.14" @>
+  test <@ $"{ff 1234.5:G3}" = "1.23E+03" @>
+  test <@ sprintf "%O" (ff -0.5) = (-0.5).ToString () @>
+
+[<Test>]
+let ``Value exposes the float for typed format specifiers`` () =
+  test <@ $"%.2f{(ff 3.14159).Value}" = "3.14" @>
+  test <@ $"%g{(ff -0.5).Value}" = "-0.5" @>
