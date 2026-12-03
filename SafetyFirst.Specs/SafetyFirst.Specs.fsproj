@@ -17,6 +17,7 @@
     <Compile Include="ResultSpec.fs" />
     <Compile Include="Lazy.fs" />
     <Compile Include="ConversionsSpec.fs" />
+    <Compile Include="FiniteFloatSpec.fs" />
     <Compile Include="MatchSpec.fs" />
     <Compile Include="NonEmptySpec.fs" />
     <Compile Include="SeqSpec.fs" />

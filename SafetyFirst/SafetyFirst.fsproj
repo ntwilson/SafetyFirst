@@ -43,6 +43,7 @@
     <Compile Include="ErrorTypes.fs" />
     <Compile Include="Match.fs" />
     <Compile Include="NonEmpty.fs" />
+    <Compile Include="FiniteFloat.fs" />
     <Compile Include="FiniteSeq.fs" />
     <Compile Include="ResultModule.fs" />
     <Compile Include="FiniteSeqModule.fs" />
