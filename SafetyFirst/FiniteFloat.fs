@@ -9,7 +9,10 @@ open SafetyFirst.ErrorTypes
 /// can be used as a <c>Set</c> element or <c>Map</c> key, and <c>max</c>/<c>min</c>/sorting are well-defined.
 /// Finite inputs can still produce non-finite results (e.g., <c>1e308 + 1e308</c>), so <c>+</c>, <c>-</c>, <c>*</c>,
 /// <c>/</c> and <c>%</c> return a <c>float</c>.  The checked operators <c>+!</c>, <c>-!</c>, <c>*!</c>, <c>/!</c> and
-/// <c>**!</c> return a <c>FiniteFloat</c> and THROW instead.  Write literals of whole numbers as <c>5R</c>.
+/// <c>**!</c> return a <c>FiniteFloat</c> and THROW instead, even when both operands are plain floats.  <c>+?</c>, <c>-?</c>,
+/// <c>*?</c>, <c>/?</c> and <c>**?</c> return a <c>FiniteFloat option</c> instead, and also accept (value) options, so whole
+/// expressions like <c>a +? b /? c</c> chain.  None of these operators can be used inside quotations, such as
+/// Unquote's <c>&lt;@ @&gt;</c>.  Write literals of whole numbers as <c>5R</c>.
 /// </summary>
 [<Struct>]
 type FiniteFloat = private FiniteFloat of float with
@@ -30,6 +33,8 @@ type FiniteFloat = private FiniteFloat of float with
   static member (+!) (FiniteFloat a, b: float) = FiniteFloat.Checked "+" a b (a + FiniteFloat.Operand b)
   /// <summary>Addition that THROWS an OverflowException if the result is not finite, or an ArgumentException if <c>a</c> isn't finite.</summary>
   static member (+!) (a: float, FiniteFloat b) = FiniteFloat.Checked "+" a b (FiniteFloat.Operand a + b)
+  /// <summary>Addition that THROWS an OverflowException if the result is not finite, or an ArgumentException if either operand isn't finite.</summary>
+  static member (+!) (a: float, b: float) = FiniteFloat.Checked "+" a b (FiniteFloat.Operand a + FiniteFloat.Operand b)
 
   /// <summary>Subtraction that THROWS an OverflowException if the result is not finite.</summary>
   static member (-!) (FiniteFloat a, FiniteFloat b) = FiniteFloat.Checked "-" a b (a - b)
@@ -37,6 +42,8 @@ type FiniteFloat = private FiniteFloat of float with
   static member (-!) (FiniteFloat a, b: float) = FiniteFloat.Checked "-" a b (a - FiniteFloat.Operand b)
   /// <summary>Subtraction that THROWS an OverflowException if the result is not finite, or an ArgumentException if <c>a</c> isn't finite.</summary>
   static member (-!) (a: float, FiniteFloat b) = FiniteFloat.Checked "-" a b (FiniteFloat.Operand a - b)
+  /// <summary>Subtraction that THROWS an OverflowException if the result is not finite, or an ArgumentException if either operand isn't finite.</summary>
+  static member (-!) (a: float, b: float) = FiniteFloat.Checked "-" a b (FiniteFloat.Operand a - FiniteFloat.Operand b)
 
   /// <summary>Multiplication that THROWS an OverflowException if the result is not finite.</summary>
   static member ( *! ) (FiniteFloat a, FiniteFloat b) = FiniteFloat.Checked "*" a b (a * b)
@@ -44,6 +51,8 @@ type FiniteFloat = private FiniteFloat of float with
   static member ( *! ) (FiniteFloat a, b: float) = FiniteFloat.Checked "*" a b (a * FiniteFloat.Operand b)
   /// <summary>Multiplication that THROWS an OverflowException if the result is not finite, or an ArgumentException if <c>a</c> isn't finite.</summary>
   static member ( *! ) (a: float, FiniteFloat b) = FiniteFloat.Checked "*" a b (FiniteFloat.Operand a * b)
+  /// <summary>Multiplication that THROWS an OverflowException if the result is not finite, or an ArgumentException if either operand isn't finite.</summary>
+  static member ( *! ) (a: float, b: float) = FiniteFloat.Checked "*" a b (FiniteFloat.Operand a * FiniteFloat.Operand b)
 
   // WITH FINITE OPERANDS, ZERO DIVISORS ARE THE ONLY SOURCE OF NAN, SO THEY GET THEIR OWN EXCEPTION
   static member private Divide (a: float) (b: float) =
@@ -57,6 +66,8 @@ type FiniteFloat = private FiniteFloat of float with
   static member (/!) (FiniteFloat a, b: float) = FiniteFloat.Divide a (FiniteFloat.Operand b)
   /// <summary>Division that THROWS a DivideByZeroException if <c>b</c> is zero, an OverflowException if the result is not finite, or an ArgumentException if <c>a</c> isn't finite.</summary>
   static member (/!) (a: float, FiniteFloat b) = FiniteFloat.Divide (FiniteFloat.Operand a) b
+  /// <summary>Division that THROWS a DivideByZeroException if <c>b</c> is zero, an OverflowException if the result is not finite, or an ArgumentException if either operand isn't finite.</summary>
+  static member (/!) (a: float, b: float) = FiniteFloat.Divide (FiniteFloat.Operand a) (FiniteFloat.Operand b)
 
   // NO UNCHECKED **: FSHARP.CORE'S ** MUST RETURN THE LEFT OPERAND'S TYPE, SO IT CAN'T RETURN A FLOAT LIKE + DOES
   static member private Power (a: float) (b: float) =
@@ -84,6 +95,12 @@ type FiniteFloat = private FiniteFloat of float with
   /// or an ArgumentException if <c>a</c> isn't finite.
   /// </summary>
   static member ( **! ) (a: float, FiniteFloat b) = FiniteFloat.Power (FiniteFloat.Operand a) b
+  /// <summary>
+  /// Exponentiation that THROWS an ArithmeticException for a negative base with a fractional exponent,
+  /// a DivideByZeroException for zero to a negative power, an OverflowException if the result is not finite,
+  /// or an ArgumentException if either operand isn't finite.
+  /// </summary>
+  static member ( **! ) (a: float, b: float) = FiniteFloat.Power (FiniteFloat.Operand a) (FiniteFloat.Operand b)
 
   // THE FLOAT OVERLOADS LET UNCHECKED EXPRESSIONS CHAIN, SINCE (x + y) + z HAS A FLOAT ON THE LEFT
   static member (+) (FiniteFloat a, FiniteFloat b) = a + b
@@ -126,6 +143,94 @@ module FiniteFloatMatchers =
     elif Double.IsPositiveInfinity f then PositiveInfinity
     elif Double.IsNegativeInfinity f then NegativeInfinity
     else Finite (FiniteFloat f)
+
+// F# ONLY LOOKS FOR OPERATOR MEMBERS ON THE OPERAND TYPES, SO float +! float NEEDS THESE TO POINT IT AT FiniteFloat.
+// THE ? OPERATORS CONVERT EACH OPERAND TO AN OPTION FIRST, SO 6 OVERLOADS COVER ALL 36 COMBINATIONS OF OPERAND TYPES.
+// QUOTING THEM FAILS AT RUNTIME UNTIL WE BUILD AGAINST FSHARP.CORE 5+, WHICH EMITS THE WITNESS METHODS QUOTATIONS NEED
+[<AutoOpen>]
+module NumberOperators =
+  // PUBLIC ONLY BECAUSE INLINE OPERATORS CAN'T CALL PRIVATE CODE FROM OTHER ASSEMBLIES
+  /// <summary>Implementation detail of the checked operators.</summary>
+  [<ComponentModel.EditorBrowsable(ComponentModel.EditorBrowsableState.Never)>]
+  module Dispatch =
+    let inline add (_: ^W) (a: ^a) (b: ^b) = ((^W or ^a or ^b) : (static member (+!) : ^a * ^b -> FiniteFloat) (a, b))
+    let inline subtract (_: ^W) (a: ^a) (b: ^b) = ((^W or ^a or ^b) : (static member (-!) : ^a * ^b -> FiniteFloat) (a, b))
+    let inline multiply (_: ^W) (a: ^a) (b: ^b) = ((^W or ^a or ^b) : (static member ( *! ) : ^a * ^b -> FiniteFloat) (a, b))
+    let inline divide (_: ^W) (a: ^a) (b: ^b) = ((^W or ^a or ^b) : (static member (/!) : ^a * ^b -> FiniteFloat) (a, b))
+    let inline power (_: ^W) (a: ^a) (b: ^b) = ((^W or ^a or ^b) : (static member ( **! ) : ^a * ^b -> FiniteFloat) (a, b))
+
+    // VALUE OPTIONS SO THE OPERANDS NEVER ALLOCATE
+    type OptionOperand = OptionOperand with
+      static member ToValueOption (f: float) = match f with Finite x -> ValueSome x | _ -> ValueNone
+      static member ToValueOption (x: FiniteFloat) = ValueSome x
+      static member ToValueOption (o: float option) = match o with Some (Finite x) -> ValueSome x | _ -> ValueNone
+      static member ToValueOption (o: FiniteFloat option) = match o with Some x -> ValueSome x | None -> ValueNone
+      static member ToValueOption (o: float voption) = match o with ValueSome (Finite x) -> ValueSome x | _ -> ValueNone
+      static member ToValueOption (o: FiniteFloat voption) = o
+
+    let inline toValueOption (_: ^W) (a: ^a) =
+      ((^W or ^a) : (static member ToValueOption : ^a -> FiniteFloat voption) a)
+
+    let inline combineValue (op: float -> float -> float) a b =
+      match toValueOption OptionOperand a, toValueOption OptionOperand b with
+      | ValueSome (FiniteFloat x), ValueSome (FiniteFloat y) -> (match op x y with Finite result -> ValueSome result | _ -> ValueNone)
+      | _ -> ValueNone
+
+    let inline combine (op: float -> float -> float) a b =
+      match combineValue op a b with
+      | ValueSome result -> Some result
+      | ValueNone -> None
+
+  /// <summary>Addition that THROWS an OverflowException if the result is not finite, or an ArgumentException if a float operand isn't finite.</summary>
+  let inline (+!) a b = Dispatch.add Unchecked.defaultof<FiniteFloat> a b
+  /// <summary>Subtraction that THROWS an OverflowException if the result is not finite, or an ArgumentException if a float operand isn't finite.</summary>
+  let inline (-!) a b = Dispatch.subtract Unchecked.defaultof<FiniteFloat> a b
+  /// <summary>Multiplication that THROWS an OverflowException if the result is not finite, or an ArgumentException if a float operand isn't finite.</summary>
+  let inline ( *! ) a b = Dispatch.multiply Unchecked.defaultof<FiniteFloat> a b
+  /// <summary>
+  /// Division that THROWS a DivideByZeroException if <c>b</c> is zero, an OverflowException if the result is not finite,
+  /// or an ArgumentException if a float operand isn't finite.
+  /// </summary>
+  let inline (/!) a b = Dispatch.divide Unchecked.defaultof<FiniteFloat> a b
+  /// <summary>
+  /// Exponentiation that THROWS an ArithmeticException for a negative base with a fractional exponent,
+  /// a DivideByZeroException for zero to a negative power, an OverflowException if the result is not finite,
+  /// or an ArgumentException if a float operand isn't finite.
+  /// </summary>
+  let inline ( **! ) a b = Dispatch.power Unchecked.defaultof<FiniteFloat> a b
+
+  /// <summary>Addition that returns None if the result or either operand isn't finite.  Operands may be options or value options.</summary>
+  let inline (+?) a b = Dispatch.combine (+) a b
+  /// <summary>Subtraction that returns None if the result or either operand isn't finite.  Operands may be options or value options.</summary>
+  let inline (-?) a b = Dispatch.combine (-) a b
+  /// <summary>Multiplication that returns None if the result or either operand isn't finite.  Operands may be options or value options.</summary>
+  let inline ( *? ) a b = Dispatch.combine (*) a b
+  /// <summary>Division that returns None if <c>b</c> is zero, or if the result or either operand isn't finite.  Operands may be options or value options.</summary>
+  let inline (/?) a b = Dispatch.combine (/) a b
+  /// <summary>
+  /// Exponentiation that returns None for a negative base with a fractional exponent, zero to a negative power,
+  /// or if the result or either operand isn't finite.  Operands may be options or value options.
+  /// </summary>
+  let inline ( **? ) a b = Dispatch.combine ( ** ) a b
+
+/// <summary>
+/// Open this after <c>SafetyFirst.Numbers</c> to make <c>+?</c>, <c>-?</c>, <c>*?</c>, <c>/?</c> and <c>**?</c>
+/// return a <c>FiniteFloat voption</c> instead of an option.
+/// </summary>
+module ValueOptionOperators =
+  /// <summary>Addition that returns ValueNone if the result or either operand isn't finite.  Operands may be options or value options.</summary>
+  let inline (+?) a b = Dispatch.combineValue (+) a b
+  /// <summary>Subtraction that returns ValueNone if the result or either operand isn't finite.  Operands may be options or value options.</summary>
+  let inline (-?) a b = Dispatch.combineValue (-) a b
+  /// <summary>Multiplication that returns ValueNone if the result or either operand isn't finite.  Operands may be options or value options.</summary>
+  let inline ( *? ) a b = Dispatch.combineValue (*) a b
+  /// <summary>Division that returns ValueNone if <c>b</c> is zero, or if the result or either operand isn't finite.  Operands may be options or value options.</summary>
+  let inline (/?) a b = Dispatch.combineValue (/) a b
+  /// <summary>
+  /// Exponentiation that returns ValueNone for a negative base with a fractional exponent, zero to a negative power,
+  /// or if the result or either operand isn't finite.  Operands may be options or value options.
+  /// </summary>
+  let inline ( **? ) a b = Dispatch.combineValue ( ** ) a b
 
 type ffloat = FiniteFloat
 

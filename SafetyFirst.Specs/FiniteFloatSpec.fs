@@ -55,28 +55,31 @@ let ``equality and ordering are total`` () =
 let private ff = FiniteFloat.assume
 let private value (FiniteFloat f) = f
 
+// THE CHECKED OPERATORS CAN'T BE QUOTED (NO WITNESS METHODS ON FSHARP.CORE 4.5), SO THESE SPECS EVALUATE THEM OUTSIDE <@ @>
+let private raisesFrom<'e when 'e :> exn> (f: unit -> FiniteFloat) =
+  let raised = try f () |> ignore; false with :? 'e -> true
+  test <@ raised @>
+
 [<Test>]
 let ``checked operators follow float arithmetic and precedence`` () =
-  test <@ ff 1.0 +! ff 2.0 *! ff 3.0 = ff 7.0 @>
-  test <@ ff 10.0 -! ff 4.0 /! ff 2.0 = ff 8.0 @>
+  let actual = [ ff 1.0 +! ff 2.0 *! ff 3.0; ff 10.0 -! ff 4.0 /! ff 2.0 ]
+  test <@ actual = [ ff 7.0; ff 8.0 ] @>
 
 [<Test>]
 let ``checked operators accept a float on either side`` () =
-  test <@ ff 1.5 *! 2.0 = ff 3.0 @>
-  test <@ 2.0 *! ff 1.5 = ff 3.0 @>
-  test <@ 1.0 -! ff 3.0 = ff -2.0 @>
-  test <@ ff 1.0 /! 4.0 = ff 0.25 @>
+  let actual = [ ff 1.5 *! 2.0; 2.0 *! ff 1.5; 1.0 -! ff 3.0; ff 1.0 /! 4.0 ]
+  test <@ actual = [ ff 3.0; ff 3.0; ff -2.0; ff 0.25 ] @>
 
 [<Test>]
 let ``checked operators throw when the result is not finite`` () =
-  raises<System.OverflowException> <@ ff 1e308 +! ff 1e308 @>
-  raises<System.OverflowException> <@ ff -1e308 -! 1e308 @>
-  raises<System.OverflowException> <@ ff 1e200 *! ff 1e200 @>
-  raises<System.OverflowException> <@ ff 1e308 /! 1e-10 @>
-  raises<System.DivideByZeroException> <@ ff 1.0 /! ff 0.0 @>
-  raises<System.DivideByZeroException> <@ ff 0.0 /! 0.0 @>
-  raises<System.ArgumentException> <@ ff 1.0 +! nan @>
-  raises<System.ArgumentException> <@ infinity *! ff 1.0 @>
+  raisesFrom<System.OverflowException> (fun () -> ff 1e308 +! ff 1e308)
+  raisesFrom<System.OverflowException> (fun () -> ff -1e308 -! 1e308)
+  raisesFrom<System.OverflowException> (fun () -> ff 1e200 *! ff 1e200)
+  raisesFrom<System.OverflowException> (fun () -> ff 1e308 /! 1e-10)
+  raisesFrom<System.DivideByZeroException> (fun () -> ff 1.0 /! ff 0.0)
+  raisesFrom<System.DivideByZeroException> (fun () -> ff 0.0 /! 0.0)
+  raisesFrom<System.ArgumentException> (fun () -> ff 1.0 +! nan)
+  raisesFrom<System.ArgumentException> (fun () -> infinity *! ff 1.0)
 
 [<Test>]
 let ``sum is checked`` () =
@@ -141,17 +144,18 @@ let ``R literals create a FiniteFloat`` () =
 
 [<Test>]
 let ``checked exponentiation binds and associates like **`` () =
-  test <@ 2R **! 3R = 8R && 2R **! 0.5 = ff (sqrt 2.0) && 2.0 **! -1R = ff 0.5 @>
-  test <@ 2R *! 3R **! 2R = 18R @>
+  let actual = [ 2R **! 3R; 2R **! 0.5; 2.0 **! -1R; 2R *! 3R **! 2R ]
+  test <@ actual = [ 8R; ff (sqrt 2.0); ff 0.5; 18R ] @>
   // 2 ** (3 ** 2) = 512, (2 ** 3) ** 2 = 64
-  test <@ 2R **! 3R **! 2R = 512R @>
+  let chained = 2R **! 3R **! 2R
+  test <@ chained = 512R @>
 
 [<Test>]
 let ``checked exponentiation throws when the result is not finite`` () =
-  raises<System.ArithmeticException> <@ -8R **! (1.0 / 3.0) @>
-  raises<System.DivideByZeroException> <@ 0R **! -1R @>
-  raises<System.OverflowException> <@ 10R **! 400R @>
-  raises<System.ArgumentException> <@ 2R **! nan @>
+  raisesFrom<System.ArithmeticException> (fun () -> -8R **! (1.0 / 3.0))
+  raisesFrom<System.DivideByZeroException> (fun () -> 0R **! -1R)
+  raisesFrom<System.OverflowException> (fun () -> 10R **! 400R)
+  raisesFrom<System.ArgumentException> (fun () -> 2R **! nan)
 
 [<Test>]
 let ``formats like the underlying float`` () =
@@ -167,3 +171,79 @@ let ``formats like the underlying float`` () =
 let ``Value exposes the float for typed format specifiers`` () =
   test <@ $"%.2f{(ff 3.14159).Value}" = "3.14" @>
   test <@ $"%g{(ff -0.5).Value}" = "-0.5" @>
+
+[<Test>]
+let ``checked operators accept two plain floats`` () =
+  let actual = [ 1.5 +! 2.0; 1.0 -! 3.0; 1.5 *! 2.0; 1.0 /! 4.0; 2.0 **! 3.0 ]
+  test <@ actual = [ ff 3.5; ff -2.0; ff 3.0; ff 0.25; 8R ] @>
+  // 1 + 2 * 3 = 7, and the FiniteFloat * float intermediate keeps chaining
+  let chained = 1.0 +! 2.0 *! 3.0
+  test <@ chained = 7R @>
+  raisesFrom<System.OverflowException> (fun () -> 1e308 +! 1e308)
+  raisesFrom<System.DivideByZeroException> (fun () -> 1.0 /! 0.0)
+  raisesFrom<System.ArithmeticException> (fun () -> -8.0 **! (1.0 / 3.0))
+  raisesFrom<System.ArgumentException> (fun () -> nan -! 1.0)
+  raisesFrom<System.ArgumentException> (fun () -> 1.0 *! infinity)
+
+[<Test>]
+let ``checked operators infer their operand types from context`` () =
+  // AN UNANNOTATED OPERAND DEFAULTS TO float, SO addOne ACCEPTS ONLY FLOATS
+  let addOne x = x +! 1.0
+  let addOneTo (x: ffloat) = x +! 1.0
+  let total = [ 1R; 2R; 3R ] |> List.reduce (+!)
+  test <@ addOne 2.0 = 3R && addOneTo 2R = 3R && total = 6R @>
+
+[<Test>]
+let ``option operators chain with float precedence`` () =
+  // 6 + 4 / 6 - 1 = 17 / 3, and 2 ** (3 ** 2) = 512
+  let actual = [ 6.0 +? 4.0 /? 6.0 -? 1.0; 1.0 +? 2.0 *? 3.0; 2.0 **? 3.0 **? 2.0 ]
+  test <@ actual = [ Some (ff (6.0 + 4.0 / 6.0 - 1.0)); Some 7R; Some 512R ] @>
+
+[<Test>]
+let ``option operators accept every combination of operand types`` () =
+  let floatOpt : float option = Some 2.0
+  let ffloatOpt : ffloat option = Some 2R
+  let actual =
+    [ 3.0 *? 2.0; 3.0 *? 2R; 3.0 *? floatOpt; 3.0 *? ffloatOpt
+      3R *? 2.0; 3R *? 2R; 3R *? floatOpt; 3R *? ffloatOpt
+      Some 3.0 *? 2.0; Some 3.0 *? 2R; Some 3.0 *? floatOpt; Some 3.0 *? ffloatOpt
+      Some 3R *? 2.0; Some 3R *? 2R; Some 3R *? floatOpt; Some 3R *? ffloatOpt ]
+  test <@ actual = List.replicate 16 (Some 6R) @>
+
+[<Test>]
+let ``option operators accept value options`` () =
+  let floatVOpt : float voption = ValueSome 2.0
+  let ffloatVOpt : ffloat voption = ValueSome 2R
+  let actual = [ 3.0 *? floatVOpt; ffloatVOpt *? 3R; floatVOpt *? Some 3.0; Some 3R *? ffloatVOpt; floatVOpt *? ffloatVOpt +? 2.0 ]
+  test <@ actual = List.replicate 5 (Some 6R) @>
+
+[<Test>]
+let ``option operators return None instead of throwing`` () =
+  let actual =
+    [ 1e308 +? 1e308 /? 1.0 -? 3.0
+      1.0 /? 0.0 +? 5.0
+      0.0 /? 0.0
+      -8.0 **? (1.0 / 3.0)
+      0.0 **? -1.0
+      nan +? 1.0
+      1R -? infinity
+      (None: ffloat option) +? 1.0
+      Some nan *? 2R
+      (ValueNone: float voption) +? 1.0
+      2R *? (ValueNone: ffloat voption)
+      ValueSome infinity -? Some 1R ]
+  test <@ actual = List.replicate 12 None @>
+
+module ValueOptionOperators =
+  open SafetyFirst.Numbers.ValueOptionOperators
+
+  [<Test>]
+  let ``value option operators shadow the option operators`` () =
+    // 6 + 4 / 6 - 1 = 17 / 3
+    let actual = [ 6.0 +? 4.0 /? 6.0 -? 1.0; Some 3.0 *? ValueSome 2R; 2R **? 3.0 ]
+    test <@ actual = [ ValueSome (ff (6.0 + 4.0 / 6.0 - 1.0)); ValueSome 6R; ValueSome 8R ] @>
+
+  [<Test>]
+  let ``value option operators return ValueNone instead of throwing`` () =
+    let actual = [ 1e308 +? 1e308 -? 3.0; 1.0 /? 0.0; nan *? 2R; (None: ffloat option) -? 1.0; (ValueNone: float voption) **? 2.0 ]
+    test <@ actual = List.replicate 5 ValueNone @>
