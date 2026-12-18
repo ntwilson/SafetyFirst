@@ -35,3 +35,6 @@ jobs:
       - name: Pack and test package
         shell: pwsh
         run: ./test-package.ps1
+      # THE ANALYZERS HAVE THEIR OWN SOLUTION: THEY TARGET net8.0 AND PULL IN THE F# COMPILER SERVICE.
+      - name: Build and test analyzers
+        run: dotnet test SafetyFirst.Analyzers.sln -c Release

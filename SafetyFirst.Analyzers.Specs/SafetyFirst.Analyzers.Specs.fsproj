@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- FSharp.Core COMES FROM FSharp.Compiler.Service (VIA THE ANALYZER PROJECT), WHICH PINS AN EXACT VERSION. -->
+    <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Check.fs" />
+    <Compile Include="PartialFunctionSpec.fs" />
+    <Compile Include="OptionValueSpec.fs" />
+    <Compile Include="CollectionIndexingSpec.fs" />
+    <Compile Include="NarrowingConversionSpec.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="microsoft.net.test.sdk" Version="18.3.0" />
+    <PackageReference Include="nunit" Version="4.5.1" />
+    <PackageReference Include="nunit3TestAdapter" Version="6.1.0" />
+    <PackageReference Include="unquote" Version="7.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SafetyFirst.Analyzers\SafetyFirst.Analyzers.fsproj" />
+  </ItemGroup>
+
+</Project>

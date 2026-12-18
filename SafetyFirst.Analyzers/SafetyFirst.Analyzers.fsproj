@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- THE fsharp-analyzers TOOL AND THE EDITORS LOAD ANALYZERS BUILT FOR net8.0. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- FSharp.Core COMES FROM FSharp.Compiler.Service (VIA THE SDK), WHICH PINS AN EXACT VERSION. -->
+    <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+    <!-- MUST MATCH THE VERSION OF THE fsharp-analyzers TOOL THAT LOADS THE ANALYZER. -->
+    <FSharpAnalyzersSdkVersion>0.32.1</FSharpAnalyzersSdkVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>SafetyFirst.Analyzers</PackageId>
+    <Title>SafetyFirst.Analyzers</Title>
+    <!-- RELEASES TAKE THEIR VERSION FROM THE GIT TAG OR DISPATCH INPUT (SEE publish.yml); THIS ONLY MARKS LOCAL PACKS. -->
+    <Version>0.0.0-local</Version>
+    <Authors>nathan wilson</Authors>
+    <Description>F# analyzers that warn on partial functions, option .Value, collection indexing and narrowing conversions. Replaces SafetyFirst.Strict.</Description>
+    <PackageLicenseExpression>CC0-1.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ntwilson/SafetyFirst</PackageProjectUrl>
+    <PackageTags>fsharp-analyzer analyzers safety functional-programming</PackageTags>
+    <RepositoryUrl>https://github.com/ntwilson/SafetyFirst</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <!-- AN ANALYZER ISN'T A RUNTIME DEPENDENCY, SO IT DOESN'T FLOW TO PROJECTS THAT REFERENCE YOURS. -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- THE DLL GOES IN analyzers/dotnet/fs, NOT lib/. FSharp.Core AND THE COMPILER COME FROM THE HOST. -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddAnalyzerToPackage</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Symbols.fs" />
+    <Compile Include="Rules.fs" />
+    <Compile Include="Analyzers.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FSharp.Analyzers.SDK" Version="$(FSharpAnalyzersSdkVersion)" />
+  </ItemGroup>
+
+  <Target Name="AddAnalyzerToPackage">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(OutputPath)$(AssemblyName).dll" PackagePath="analyzers/dotnet/fs" />
+    </ItemGroup>
+  </Target>
+
+</Project>
