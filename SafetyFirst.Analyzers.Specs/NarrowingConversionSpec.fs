@@ -60,6 +60,19 @@ let a = int distance
   test <@ findings source = [ "SF0004", 4 ] @>
 
 [<Test>]
+let ``doesn't warn on widening or stripping units of measure`` () =
+  let source = """
+[<Measure>] type m
+let a = float 1.5<m>
+let b = float 1.5f<m>
+let c = float 3<m>
+let d = int64 3<m>
+let e = decimal 3<m>
+let f = int 3<m>
+"""
+  test <@ findings source = [] @>
+
+[<Test>]
 let ``doesn't warn when it can't tell the source type`` () =
   let source = """
 type E = A = 1 | B = 2
