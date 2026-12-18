@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- THE fsharp-analyzers TOOL AND THE EDITORS LOAD ANALYZERS BUILT FOR net8.0. -->
-    <TargetFramework>net8.0</TargetFramework>
+    <!-- MATCHES FSharp.Analyzers.SDK, WHICH TARGETS net10.0 SINCE 0.42. -->
+    <TargetFramework>net10.0</TargetFramework>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- FSharp.Core COMES FROM FSharp.Compiler.Service (VIA THE SDK), WHICH PINS AN EXACT VERSION. -->
     <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
     <!-- MUST MATCH THE VERSION OF THE fsharp-analyzers TOOL THAT LOADS THE ANALYZER. -->
-    <FSharpAnalyzersSdkVersion>0.32.1</FSharpAnalyzersSdkVersion>
+    <FSharpAnalyzersSdkVersion>0.43.1</FSharpAnalyzersSdkVersion>
   </PropertyGroup>
 
   <PropertyGroup>

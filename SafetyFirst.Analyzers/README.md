@@ -12,7 +12,7 @@
 Unlike SafetyFirst.Strict, the analyzers:
 
 - don't flow to projects that reference a library that uses them,
-- can be turned off per rule (`--exclude-analyzers`) or per line with the SDK's ignore comments,
+- can be turned off per rule (`--exclude-analyzers`), or per line, region or file with the SDK's ignore comments (`// fsharpanalyzer: ignore-line SF0003`),
 - don't need a fully qualified name to get around a warning.
 
 ## Running them

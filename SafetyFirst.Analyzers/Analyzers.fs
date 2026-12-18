@@ -8,12 +8,13 @@ open FSharp.Analyzers.SDK.TASTCollecting
 open FSharp.Compiler.Symbols
 open SafetyFirst.Analyzers.Rules
 
+[<Literal>]
 let private helpUri = "https://github.com/ntwilson/SafetyFirst#analyzers"
 
 type private CallCollector(onCall: Call -> unit) =
   inherit TypedTreeCollectorBase()
 
-  override _.WalkCall range _objExprOpt memberOrFunc _objExprTypeArgs _memberOrFuncTypeArgs argExprs =
+  override _.WalkCall _objExprOpt memberOrFunc _objExprTypeArgs _memberOrFuncTypeArgs argExprs range =
     onCall { Range = range; Member = memberOrFunc; Args = argExprs }
 
 /// Every call in the file's typed tree.
