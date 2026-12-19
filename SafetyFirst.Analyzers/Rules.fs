@@ -1,8 +1,7 @@
-/// The SafetyFirst rules. Each rule looks at one call in the typed tree and returns a finding
-/// when the call can throw (or silently lose information). The rules don't depend on
-/// FSharp.Analyzers.SDK, so they can be tested and reused apart from it.
+/// The SafetyFirst rules: each looks at one call in the typed tree and reports it if it can throw or lose information.
 module SafetyFirst.Analyzers.Rules
 
+open FSharp.Analyzers.SDK
 open FSharp.Compiler.Symbols
 open FSharp.Compiler.Text
 open SafetyFirst.Analyzers.Symbols
@@ -16,36 +15,22 @@ type Call =
 type Rule =
   { Code: string
     Name: string
-    Description: string }
+    Severity: Severity }
 
-type Finding =
-  { Rule: Rule
-    Message: string
-    Range: range }
+let partialFunctionRule = { Code = "SF0001"; Name = "PartialFunction"; Severity = Severity.Warning }
+let optionValueRule = { Code = "SF0002"; Name = "OptionValue"; Severity = Severity.Warning }
+let indexingRule = { Code = "SF0003"; Name = "CollectionIndexing"; Severity = Severity.Warning }
+let narrowingConversionRule = { Code = "SF0004"; Name = "NarrowingConversion"; Severity = Severity.Info }
+let parsingConversionRule = { Code = "SF0005"; Name = "ParsingConversion"; Severity = Severity.Warning }
 
-let partialFunctionRule =
-  { Code = "SF0001"
-    Name = "PartialFunction"
-    Description = "A FSharp.Core or BCL function that throws for some of its inputs, where SafetyFirst has a total alternative." }
-
-let optionValueRule =
-  { Code = "SF0002"
-    Name = "OptionValue"
-    Description = "Getting the value out of an option or voption with .Value or Option.get, which throws on None." }
-
-let indexingRule =
-  { Code = "SF0003"
-    Name = "CollectionIndexing"
-    Description = "Indexing into a collection (xs[i], xs.[i], dict[key]), which throws when the index or key isn't there." }
-
-let narrowingConversionRule =
-  { Code = "SF0004"
-    Name = "NarrowingConversion"
-    Description = "A numeric conversion (int, float, byte, ...) that can overflow, truncate or throw. Widening conversions are allowed." }
-
-let allRules = [ partialFunctionRule; optionValueRule; indexingRule; narrowingConversionRule ]
-
-let private finding rule range message = Some { Rule = rule; Message = message; Range = range }
+let private finding rule range message : Message option =
+  Some
+    { Type = rule.Name
+      Message = message
+      Code = rule.Code
+      Severity = rule.Severity
+      Range = range
+      Fixes = [] }
 
 // ---------------------------------------------------------------------------
 // SF0001: PARTIAL FUNCTIONS
@@ -54,13 +39,13 @@ let private finding rule range message = Some { Rule = rule; Message = message; 
 
 let private collectionsNamespace = "Microsoft.FSharp.Collections"
 
-let private safeAndPrime m f = sprintf "%s.%sSafe or %s.%s'" m f m f
+let private safeAndPrime m f = $"%s{m}.%s{f}Safe or %s{m}.%s{f}'"
 
 let private partialCollectionFunctions =
   let common m =
     [ "average", safeAndPrime m "average"
       "averageBy", safeAndPrime m "averageBy"
-      "chunkBySize", sprintf "%s.chunkBySize' or %s.chunksOf" m m
+      "chunkBySize", $"%s{m}.chunkBySize' or %s{m}.chunksOf"
       "exactlyOne", safeAndPrime m "exactlyOne"
       "find", safeAndPrime m "find"
       "findBack", safeAndPrime m "findBack"
@@ -74,13 +59,13 @@ let private partialCollectionFunctions =
       "min", safeAndPrime m "min"
       "minBy", safeAndPrime m "minBy"
       "pick", safeAndPrime m "pick"
-      "reduce", sprintf "%s.reduce' or %s.fold" m m
-      "reduceBack", sprintf "%s.reduceBack' or %s.foldBack" m m
-      "skip", sprintf "%s.skip' or %s.skipLenient" m m
-      "splitInto", sprintf "%s.splitInto' or %s.splitIntoN" m m
+      "reduce", $"%s{m}.reduce' or %s{m}.fold"
+      "reduceBack", $"%s{m}.reduceBack' or %s{m}.foldBack"
+      "skip", $"%s{m}.skip' or %s{m}.skipLenient"
+      "splitInto", $"%s{m}.splitInto' or %s{m}.splitIntoN"
       "tail", safeAndPrime m "tail"
-      "take", sprintf "%s.take' or %s.truncate" m m
-      "windowed", sprintf "%s.windowed' or %s.window" m m ]
+      "take", $"%s{m}.take' or %s{m}.truncate"
+      "windowed", $"%s{m}.windowed' or %s{m}.window" ]
 
   // FUNCTIONS OVER TWO OR THREE COLLECTIONS THAT MUST HAVE THE SAME LENGTH.
   // Seq DOESN'T HAVE THESE PROBLEMS: ITS VERSIONS TRUNCATE TO THE SHORTEST.
@@ -116,13 +101,13 @@ let checkPartialFunction (call: Call) =
   | Some m ->
     match partialCollectionFunctions |> Map.tryFind (m, mfv.LogicalName) with
     | Some suggestion ->
-      finding partialFunctionRule call.Range (sprintf "%s.%s is a partial function. Use %s instead." m mfv.LogicalName suggestion)
+      finding partialFunctionRule call.Range $"%s{m}.%s{mfv.LogicalName} is a partial function. Use %s{suggestion} instead."
     | None -> None
   | None ->
     match declaringFullName mfv with
     | Some t when mfv.LogicalName = "Parse" && parseableTypes.Contains t ->
       let shortName = t.Replace("System.", "")
-      finding partialFunctionRule call.Range (sprintf "%s.Parse throws on bad input. Use %s.TryParse instead." shortName shortName)
+      finding partialFunctionRule call.Range $"%s{shortName}.Parse throws on bad input. Use %s{shortName}.TryParse instead."
     | _ -> None
 
 // ---------------------------------------------------------------------------
@@ -195,7 +180,7 @@ let checkIndexing (call: Call) =
   else None
 
 // ---------------------------------------------------------------------------
-// SF0004: NARROWING CONVERSIONS
+// SF0004 AND SF0005: CONVERSIONS
 // ---------------------------------------------------------------------------
 
 // FOR EACH TARGET TYPE, THE SOURCE TYPES THAT CONVERT TO IT WITHOUT LOSING INFORMATION.
@@ -246,8 +231,10 @@ let private fsharpNames =
 let private fsharpName t = fsharpNames |> Map.tryFind t |> Option.defaultValue t
 
 let private hasSafetyFirstConversion target source =
-  List.contains target [ "System.Byte"; "System.Int16"; "System.Int32"; "System.Int64" ]
-  && safetyFirstConversions.ContainsKey source
+  if List.contains target [ "System.Byte"; "System.Int16"; "System.Int32"; "System.Int64" ] then
+    Map.tryFind source safetyFirstConversions
+  else
+    None
 
 let private isConversionFunction (mfv: FSharpMemberOrFunctionOrValue) =
   mfv.DeclaringEntity
@@ -255,33 +242,37 @@ let private isConversionFunction (mfv: FSharpMemberOrFunctionOrValue) =
     isModule "Microsoft.FSharp.Core" "Operators" e
     || isModule "Microsoft.FSharp.Core.Operators" "Checked" e)
 
+/// The target type and argument type of a call to a conversion function like int or float.
+let private (|Conversion|_|) (call: Call) =
+  match conversionTargets |> Map.tryFind call.Member.LogicalName, call.Args with
+  | Some target, [ arg ] when isConversionFunction call.Member -> Some (target, arg.Type)
+  | _ -> None
+
+let checkParsingConversion (call: Call) =
+  match call with
+  | Conversion (target, argType) when typeFullName argType = Some "System.String" ->
+    let shortName = target.Replace("System.", "")
+    finding parsingConversionRule call.Range
+      $"%s{call.Member.LogicalName} parses a string and throws on bad input. Use %s{shortName}.TryParse instead."
+  | _ -> None
+
 let checkNarrowingConversion (call: Call) =
-  let mfv = call.Member
-  match conversionTargets |> Map.tryFind mfv.LogicalName, call.Args with
-  | Some target, [ arg ] when isConversionFunction mfv ->
-    let argType = arg.Type
+  match call with
+  | Conversion (target, argType) ->
     let isEnum = argType.HasTypeDefinition && argType.TypeDefinition.IsEnum
     match typeFullName argType with
     | _ when isEnum -> None
-    | Some "System.String" ->
-      let shortName = target.Replace("System.", "")
-      finding narrowingConversionRule call.Range
-        (sprintf "%s parses a string and throws on bad input. Use %s.TryParse instead." mfv.LogicalName shortName)
     | Some source when losslessSources |> Map.tryFind target |> Option.exists (fun ok -> ok.Contains source) -> None
     | Some source when losslessSources.ContainsKey source ->
       let shortTarget = target.Replace("System.", "")
       let advice =
-        if hasSafetyFirstConversion target source then
-          sprintf " Use %s.tryOf%s, or %s.uncheckedOf%s if wrapping around is what you want." shortTarget safetyFirstConversions.[source] shortTarget safetyFirstConversions.[source]
-        else ""
+        match hasSafetyFirstConversion target source with
+        | Some conversion ->
+          $" Use %s{shortTarget}.tryOf%s{conversion}, or %s{shortTarget}.uncheckedOf%s{conversion} if wrapping around is what you want."
+        | None -> ""
       finding narrowingConversionRule call.Range
-        (sprintf "Converting from %s to %s can overflow, lose precision or throw.%s" (fsharpName source) (fsharpName target) advice)
+        $"Converting from %s{fsharpName source} to %s{fsharpName target} can overflow, lose precision or throw.%s{advice}"
     // A GENERIC TYPE PARAMETER (e.g. INSIDE AN INLINE FUNCTION) OR A TYPE WITH ITS OWN op_Explicit:
     // WE CAN'T TELL WHETHER IT NARROWS, SO DON'T WARN.
     | _ -> None
   | _ -> None
-
-let allChecks = [ checkPartialFunction; checkOptionValue; checkIndexing; checkNarrowingConversion ]
-
-/// Runs every rule on one call.
-let check (call: Call) = allChecks |> List.choose (fun f -> f call)

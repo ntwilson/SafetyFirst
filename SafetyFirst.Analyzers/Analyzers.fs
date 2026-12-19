@@ -23,22 +23,14 @@ let collectCalls (typedTree: FSharpImplementationFileContents option) =
   typedTree |> Option.iter (walkTast (CallCollector calls.Add))
   List.ofSeq calls
 
-let private toMessage (f: Finding) : Message =
-  { Type = f.Rule.Name
-    Message = f.Message
-    Code = f.Rule.Code
-    Severity = Severity.Warning
-    Range = f.Range
-    Fixes = [] }
-
-/// What the given checks find in a file's typed tree.
-let findings (checks: (Call -> Finding option) list) typedTree =
+/// What one check finds in a file's typed tree.
+let findings (check: Call -> Message option) typedTree =
   collectCalls typedTree
-  |> List.collect (fun call -> checks |> List.choose (fun check -> check call))
-  |> List.distinctBy (fun f -> f.Rule.Code, f.Range)
+  |> List.choose check
+  |> List.distinctBy _.Range
 
 let private analyze check typedTree =
-  async { return findings [ check ] typedTree |> List.map toMessage }
+  async { return findings check typedTree }
 
 [<CliAnalyzer("SafetyFirst.PartialFunction", "Warns on partial functions in FSharp.Core that SafetyFirst has total versions of", helpUri)>]
 let partialFunctionCli: Analyzer<CliContext> = fun ctx -> analyze checkPartialFunction ctx.TypedTree
@@ -63,3 +55,9 @@ let narrowingConversionCli: Analyzer<CliContext> = fun ctx -> analyze checkNarro
 
 [<EditorAnalyzer("SafetyFirst.NarrowingConversion", "Warns on numeric conversions that can overflow or truncate", helpUri)>]
 let narrowingConversionEditor: Analyzer<EditorContext> = fun ctx -> analyze checkNarrowingConversion ctx.TypedTree
+
+[<CliAnalyzer("SafetyFirst.ParsingConversion", "Warns on conversion functions that parse a string", helpUri)>]
+let parsingConversionCli: Analyzer<CliContext> = fun ctx -> analyze checkParsingConversion ctx.TypedTree
+
+[<EditorAnalyzer("SafetyFirst.ParsingConversion", "Warns on conversion functions that parse a string", helpUri)>]
+let parsingConversionEditor: Analyzer<EditorContext> = fun ctx -> analyze checkParsingConversion ctx.TypedTree

@@ -2,15 +2,15 @@
 
 # SafetyFirst
 
-This is an opinionated library for avoiding partial functions primarily for F# (also for C#).  This library aims to provide alternative options for using partial functions, but doesn't prevent the use of partial functions.  If you want compiler help to disallow partial functions from F#, you might be interested in the add-on package, [SafetyFirst.Strict](https://www.nuget.org/packages/SafetyFirst.Strict/).
+This is an opinionated library for avoiding partial functions, or functions that throw exceptions, primarily for F# (also for C#). This library aims to provide alternative options for using partial functions, but doesn't prevent the use of partial functions. If you want compiler help to disallow partial functions from F#, see [SafetyFirst.Analyzers](#analyzers).
 
 ## Overview
 
 Partial functions are functions that are undefined for only _some_ of their inputs, throwing
-an exception for invalid inputs.  Making a partial function total involves one of 
-two strategies.  You can either adjust the output to account for an error condition (by returning an `Option<_>` or `Result<_,_>`), or you can restrict the inputs to only the valid ones.  This library aims to aid with both strategies.
+an exception for invalid inputs. Making a partial function total involves one of 
+two strategies. You can either adjust the output to account for an error condition (by returning an `Option<_>` or `Result<_,_>`), or you can restrict the inputs to only the valid ones. This library aims to aid with both strategies.
 
-The main advantage of using total functions is that the compiler can guarantee the absense of runtime errors for your program _logic_.  (This only applies here to logic as pure functions.  It doesn't apply to IO or other impure functions. This library holds the same opinion as the [F# style guide](https://docs.microsoft.com/en-us/dotnet/fsharp/style-guide/conventions#do-not-use-monadic-error-handling-to-replace-exceptions) that Exceptions are the best mechanism for handling errors when interacting with the outside world, though nothing prevents you from using this library to implement your own total IO functions).  Languages such as [Elm](https://elm-lang.org/) boast the ability to create programs that never suffer a runtime exception using this technique.  This is because the compiler lets the programmer know about every possible error so that they can be dealt with properly with no surprises.
+The main advantage of using total functions is that the compiler can guarantee the absense of runtime errors for your program _logic_. (This only applies here to logic as pure functions. It doesn't apply to IO or other impure functions. This library holds the same opinion as the [F# style guide](https://docs.microsoft.com/en-us/dotnet/fsharp/style-guide/conventions#do-not-use-monadic-error-handling-to-replace-exceptions) that Exceptions are the best mechanism for handling errors when interacting with the outside world, though nothing prevents you from using this library to implement your own total IO functions).  Languages such as [Elm](https://elm-lang.org/) boast the ability to create programs that never suffer a runtime exception using this technique.  This is because the compiler lets the programmer know about every possible error so that they can be dealt with properly with no surprises.
 
 C# and F# are both pragmatic languages, however, and this library holds the opinion that to be effective, back doors must be available, so we prioritize making it simple to get back to an Exception.  Total functions (same as checked exceptions) can get a bad name because they can be so inconvenient when a bad input simply can't be handled (except to crash, log the problem, and inform the developer or user).
 
@@ -383,6 +383,12 @@ let y : NaturalInt = xs |> List.length |> NaturalInt.verify |> Option.unless "li
 ```
 
 Functions that utilize `PositiveInt` include `chunksOf` (a safe version of `chunkBySize`), `splitIntoN` (a safe version of `splitInto`), and `window` (a safe version of `windowed`).  Functions that utilize `NaturalInt` include `drop` and `skip`.
+
+## Analyzers
+
+SafetyFirst.Analyzers is a set of [F# analyzers](https://github.com/ionide/FSharp.Analyzers.SDK) that warn where your code can throw: partial functions like `List.head`, `.Value` on an option, indexing into a collection, and conversions that narrow a number or parse a string. They show in your editor as you type, or in CI through the `fsharp-analyzers` tool.
+
+See the [SafetyFirst.Analyzers README](https://github.com/ntwilson/SafetyFirst/blob/main/SafetyFirst.Analyzers/README.md) for the rules and for setup on the command line, in VS Code and in Zed.
 
 ## For LLMs
 

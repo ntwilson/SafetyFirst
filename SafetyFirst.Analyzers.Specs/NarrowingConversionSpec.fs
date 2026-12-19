@@ -43,12 +43,12 @@ let i = uint32 i32
   test <@ findings source = [ for line in 6 .. 13 -> "SF0004", line ] @>
 
 [<Test>]
-let ``warns on converting from a string`` () =
+let ``leaves warnings for converting from a string for SF0005`` () =
   let source = """
 let a = int "3"
 let b = float "3.5"
 """
-  test <@ findings source = [ "SF0004", 2; "SF0004", 3 ] @>
+  test <@ findings source = [] @>
 
 [<Test>]
 let ``warns on narrowing a value with units of measure`` () =

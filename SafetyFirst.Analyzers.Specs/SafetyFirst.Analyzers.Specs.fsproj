@@ -15,6 +15,7 @@
     <Compile Include="OptionValueSpec.fs" />
     <Compile Include="CollectionIndexingSpec.fs" />
     <Compile Include="NarrowingConversionSpec.fs" />
+    <Compile Include="ParsingConversionSpec.fs" />
   </ItemGroup>
 
   <ItemGroup>
