@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- MATCHES FSharp.Analyzers.SDK, WHICH TARGETS net10.0 SINCE 0.42. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- FSharp.Core COMES FROM FSharp.Compiler.Service (VIA THE SDK), WHICH PINS AN EXACT VERSION. -->
+    <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+    <!-- HOSTS (THE fsharp-analyzers TOOL, FsAutoComplete) WON'T LOAD AN ANALYZER BUILT AGAINST A NEWER SDK THAN THEIR OWN,
+         EVEN A NEWER PATCH. SO KEEP THIS AT THE LOWEST PATCH OF THE SDK MINOR VERSION THE HOSTS USE. -->
+    <FSharpAnalyzersSdkVersion>0.43.0</FSharpAnalyzersSdkVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>SafetyFirst.Analyzers</PackageId>
+    <Title>SafetyFirst.Analyzers</Title>
+    <!-- RELEASES TAKE THEIR VERSION FROM THE analyzers-v* TAG OR DISPATCH INPUT (SEE publish.yml); THIS ONLY MARKS LOCAL PACKS. -->
+    <Version>0.0.0-local</Version>
+    <Authors>nathan wilson</Authors>
+    <Description>F# analyzers that warn on partial functions, option .Value, collection indexing, narrowing numeric conversions and conversions that parse a string. Replaces SafetyFirst.Strict.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>CC0-1.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ntwilson/SafetyFirst</PackageProjectUrl>
+    <PackageTags>fsharp-analyzer analyzers safety functional-programming</PackageTags>
+    <RepositoryUrl>https://github.com/ntwilson/SafetyFirst</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <!-- AN ANALYZER ISN'T A RUNTIME DEPENDENCY, SO IT DOESN'T FLOW TO PROJECTS THAT REFERENCE YOURS. -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- THE DLL GOES IN analyzers/dotnet/fs, NOT lib/. FSharp.Core AND THE COMPILER COME FROM THE HOST. -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- THE SDK IS THE HOST'S, NOT A DEPENDENCY: DECLARING IT WOULD RESTORE THE F# COMPILER SERVICE INTO EVERY CONSUMER
+         AND PIN ITS EXACT FSharp.Core (NU1608). AnalyzerPackageTests FAILS IF THIS GOES. -->
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddAnalyzerToPackage</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Symbols.fs" />
+    <Compile Include="Rules.fs" />
+    <Compile Include="Analyzers.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FSharp.Analyzers.SDK" Version="$(FSharpAnalyzersSdkVersion)" />
+  </ItemGroup>
+
+  <Target Name="AddAnalyzerToPackage">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(OutputPath)$(AssemblyName).dll" PackagePath="analyzers/dotnet/fs" />
+    </ItemGroup>
+  </Target>
+
+</Project>

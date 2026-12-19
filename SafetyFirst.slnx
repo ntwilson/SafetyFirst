@@ -1,0 +1,12 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="SafetyFirst.Analyzers.Specs/SafetyFirst.Analyzers.Specs.fsproj" />
+  <Project Path="SafetyFirst.Analyzers/SafetyFirst.Analyzers.fsproj" />
+  <Project Path="SafetyFirst.CSharp.Specs/SafetyFirst.CSharp.Specs.csproj" />
+  <Project Path="SafetyFirst.Specs/SafetyFirst.Specs.fsproj" />
+  <Project Path="SafetyFirst/SafetyFirst.fsproj" />
+</Solution>
