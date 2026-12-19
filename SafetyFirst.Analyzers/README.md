@@ -30,7 +30,10 @@ Every host below needs a folder containing `SafetyFirst.Analyzers.dll`. It searc
 
 ## Version compatibility
 
-The analyzer runs inside its host (the `fsharp-analyzers` tool, or FsAutoComplete in an editor) and uses the host's copy of FSharp.Analyzers.SDK. **A host skips an analyzer built against a newer SDK than its own, even a newer patch, and says so only in its own log.** In the editor that looks like analyzers that are enabled but never warn.
+The analyzer runs inside its host (the `fsharp-analyzers` tool, or FsAutoComplete in an editor) and uses the host's copy of FSharp.Analyzers.SDK. **A host skips an analyzer built against a different SDK minor version than its own, or a newer patch of the same one.** What happens next depends on the host:
+
+- **The `fsharp-analyzers` tool fails the run** with a non-zero exit code, even when other analyzers loaded fine, and logs why. So a CI step running it catches a mismatch.
+- **An editor carries on silently.** FsAutoComplete writes the reason only to its own log, so it looks like analyzers that are enabled but never warn.
 
 This version is built against SDK **0.43.0**, so it needs a host on SDK 0.43.x:
 
