@@ -23,15 +23,32 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Restore
-        run: dotnet restore SafetyFirst.sln
+        run: dotnet restore SafetyFirst.slnx
       - name: Build with dotnet
-        run: dotnet build SafetyFirst.sln -c Release --no-restore
+        run: dotnet build SafetyFirst.slnx -c Release --no-restore
       - name: Check llms.txt is up to date
         run: |
           dotnet fsi generate-llms.fsx
           git diff --exit-code llms.txt || { echo "::error::llms.txt is stale. Build, run 'dotnet fsi generate-llms.fsx' and commit the result."; exit 1; }
       - name: Test with dotnet
-        run: dotnet test SafetyFirst.sln -f net10.0 -c Release --no-build
+        run: dotnet test SafetyFirst.slnx -f net10.0 -c Release --no-build
+      # THE TOOL'S VERSION IN dotnet-tools.json IS THE OLDEST HOST THE ANALYZER SUPPORTS: IF THE ANALYZER
+      # REFERENCES A NEWER SDK, NO ANALYZER LOADS AND THE TOOL EXITS NON-ZERO.
+      # WARNINGS ALONE EXIT 0, SO EVERY SF RULE IS RAISED TO AN ERROR EXCEPT THE INFO-LEVEL SF0004.
+      - name: Run SafetyFirst.Analyzers on the analyzer projects
+        run: |
+          dotnet tool restore
+          mkdir -p "$RUNNER_TEMP/analyzers"
+          cp SafetyFirst.Analyzers/bin/Release/net10.0/SafetyFirst.Analyzers.dll "$RUNNER_TEMP/analyzers/"
+          dotnet fsharp-analyzers \
+            --project SafetyFirst.Analyzers/SafetyFirst.Analyzers.fsproj SafetyFirst.Analyzers.Specs/SafetyFirst.Analyzers.Specs.fsproj \
+            --configuration Release \
+            --analyzers-path "$RUNNER_TEMP/analyzers" \
+            --treat-as-error "SF*" \
+            --treat-as-info SF0004
       - name: Pack and test package
         shell: pwsh
         run: ./test-package.ps1
+      - name: Pack and test analyzer package
+        shell: pwsh
+        run: ./test-analyzers-package.ps1

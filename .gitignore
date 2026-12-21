@@ -11,6 +11,7 @@
 global.json
 .claude/
 **/.fsix_history
+.zed/
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- RUN THROUGH test-analyzers-package.ps1, WHICH PACKS THE VERSION THIS PROJECT RESTORES. -->
+  <PropertyGroup>
+    <!-- AN ANALYZER PACKAGE MUST RESTORE CLEANLY INTO A PROJECT OF ANY TARGET, NOT ONLY THE ANALYZER'S OWN net10.0. -->
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
+    <!-- SO A DEPENDENCY THE PACKAGE SHOULDN'T DECLARE (e.g. NU1608 ON FSharp.Core) FAILS THE RESTORE. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <SafetyFirstAnalyzersVersion Condition="'$(SafetyFirstAnalyzersVersion)' == ''">0.0.0-local</SafetyFirstAnalyzersVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Sample.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SafetyFirst.Analyzers" Version="[$(SafetyFirstAnalyzersVersion)]" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

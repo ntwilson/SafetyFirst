@@ -1,11 +1,20 @@
 name: Publish
 
+# EACH PACKAGE HAS ITS OWN TAG PREFIX: v1.2.3 PUBLISHES SafetyFirst, analyzers-v1.2.3 PUBLISHES SafetyFirst.Analyzers.
+# BOTH LIVE IN THIS ONE WORKFLOW BECAUSE NUGET'S TRUSTED PUBLISHING POLICY NAMES THE WORKFLOW FILE.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'analyzers-v*']
   # Publishes the branch picked in "Use workflow from", then tags the commit.
   workflow_dispatch:
     inputs:
+      package:
+        description: Package to publish
+        required: true
+        type: choice
+        options:
+          - SafetyFirst
+          - SafetyFirst.Analyzers
       version:
         description: Version to publish, e.g. 1.2.3 or 1.2.3-beta.1
         required: true
@@ -18,42 +27,64 @@ jobs:
       contents: read
       id-token: write # Trusted Publishing exchanges a GitHub OIDC token for a short-lived NuGet key.
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Resolve version
+      - name: Resolve package and version
         id: version
         env:
+          INPUT_PACKAGE: ${{ inputs.package }}
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then v="${INPUT_VERSION#v}"; else v="${GITHUB_REF_NAME#v}"; fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            package="$INPUT_PACKAGE"
+            v="${INPUT_VERSION#v}"
+          elif [[ "$GITHUB_REF_NAME" == analyzers-v* ]]; then
+            package=SafetyFirst.Analyzers
+            v="${GITHUB_REF_NAME#analyzers-v}"
+          else
+            package=SafetyFirst
+            v="${GITHUB_REF_NAME#v}"
+          fi
 
           if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::'$v' is not a version like 1.2.3 or 1.2.3-beta.1"
             exit 1
           fi
 
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null; then
-            echo "::error::Tag v$v already exists"
+          if [ "$package" = SafetyFirst.Analyzers ]; then tag="analyzers-v$v"; else tag="v$v"; fi
+
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::Tag $tag already exists"
             exit 1
           fi
 
+          echo "package=$package" >> "$GITHUB_OUTPUT"
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test SafetyFirst.sln -c Release
+        run: dotnet test SafetyFirst.slnx -c Release
 
-      # Leaves the tested .nupkg in artifacts/ for the push below.
-      - name: Pack and test package
+      # Each script leaves the tested .nupkg in its own folder for the push below.
+      - name: Pack and test SafetyFirst
+        if: steps.version.outputs.package == 'SafetyFirst'
         shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: ./test-package.ps1 -Version $env:VERSION
+
+      - name: Pack and test SafetyFirst.Analyzers
+        if: steps.version.outputs.package == 'SafetyFirst.Analyzers'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./test-analyzers-package.ps1 -Version $env:VERSION
 
       - name: NuGet login
         id: login
@@ -62,7 +93,12 @@ jobs:
           user: ${{ secrets.NUGET_USER }}
 
       - name: Push
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+        env:
+          PACKAGE: ${{ steps.version.outputs.package }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$PACKAGE" = SafetyFirst.Analyzers ]; then dir=artifacts/analyzers; else dir=artifacts; fi
+          dotnet nuget push "$dir/$PACKAGE.$VERSION.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
 
   # Tags only after a successful push, so a failed publish leaves no tag behind.
   tag:
@@ -77,7 +113,7 @@ jobs:
       # TAGS PUSHED WITH GITHUB_TOKEN DON'T TRIGGER WORKFLOWS, SO THIS DOESN'T START A SECOND PUBLISH.
       - name: Tag the published commit
         env:
-          VERSION: ${{ needs.publish.outputs.version }}
+          TAG: ${{ needs.publish.outputs.tag }}
         run: |
-          git tag "v$VERSION" "$GITHUB_SHA"
-          git push origin "v$VERSION"
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "$TAG"
