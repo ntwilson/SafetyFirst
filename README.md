@@ -384,6 +384,14 @@ let y : NaturalInt = xs |> List.length |> NaturalInt.verify |> Option.unless "li
 
 Functions that utilize `PositiveInt` include `chunksOf` (a safe version of `chunkBySize`), `splitIntoN` (a safe version of `splitInto`), and `window` (a safe version of `windowed`).  Functions that utilize `NaturalInt` include `drop` and `skip`.
 
+#### `FiniteFloat`
+
+A `FiniteFloat` (or `ffloat`) is a float that can never be NaN or infinite. Its equality and ordering are total, so it's safe as a `Set` element or `Map` key, and `max`, `min` and sorting behave. `+`, `-`, `*`, `/` and `%` return a plain `float`, since finite inputs can still overflow. The checked operators `+!`, `-!`, `*!`, `/!` and `**!` return a `FiniteFloat` and throw instead. Create one the same ways as the integer types (the `Finite` active pattern, `FiniteFloat.verify`, `FiniteFloat.assume`), with a whole-number literal like `5R`, or by using the checked operators on two plain `float`s. :
+```F#
+let total : ffloat = price *! quantity +! 2R     // either side or both may be a plain float
+let ratio : float = total / quantity             // unchecked, so it might be infinite
+```
+
 ## Analyzers
 
 SafetyFirst.Analyzers is a set of [F# analyzers](https://github.com/ionide/FSharp.Analyzers.SDK) that warn where your code can throw: partial functions like `List.head`, `.Value` on an option, indexing into a collection, and conversions that narrow a number or parse a string. They show in your editor as you type, or in CI through the `fsharp-analyzers` tool.

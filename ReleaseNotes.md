@@ -1,3 +1,18 @@
+# Version 5.7.0
+
+## New features:
+
+- Adds `FiniteFloat` (open `SafetyFirst.Numbers`; aliased as `ffloat`), a float that can never be NaN or infinite. Unlike `float`, its equality and ordering are total, so it works as a `Set` element or `Map` key, and `max`, `min` and sorting are well-defined.
+
+  - Create one with `FiniteFloat.verify` (returns an option), `FiniteFloat.assume` (throws; intended for literals like `FiniteFloat.assume 0.5`), `FiniteFloat.tryParse` (invariant culture; returns `None` for strings like `"NaN"` or `"Infinity"`), the active pattern `Finite | PositiveInfinity | NegativeInfinity | NaN`, or a whole-number literal like `5R`.
+  - Get the float back out with `x.Value`, the `FiniteFloat` active pattern, or the implicit conversion to `float` (e.g., passing it to `Math.Sqrt`, or assigning it to a `double` in C#).
+  - `+`, `-`, `*`, `/` and `%` return a `float`, since finite inputs can still produce non-finite results (e.g., `1e308 + 1e308`).
+  - The checked operators `+!`, `-!`, `*!`, `/!` and `**!` return a `FiniteFloat`, and throw an `OverflowException`, `DivideByZeroException` or `ArithmeticException` rather than produce a non-finite result. Either operand, or both, can be a plain `float`, so `1.0 +! 2.0 *! 3.0` gives a `FiniteFloat`. These operators can't be used inside quotations like Unquote's `<@ @>`.
+  - Unary `-` returns a `FiniteFloat`, since negation can't leave the finite range.
+  - `FiniteFloat.trySum` and `FiniteFloat.unsafeSum` replace `Seq.sum`. `FiniteFloat.average` takes a `NonEmpty` and never fails, even when the sum would overflow. `averageSafe`, `average'` and `tryAverage` take any sequence, and fail only when it's empty.
+  - Formats like the underlying float, including .NET format strings like `$"{x:F2}"`. For typed format specifiers like `%.2f`, use `x.Value`.
+  - The `FFloat` module and `(|FFloat|)` active pattern are aliases for the `FiniteFloat` module and active pattern.
+
 # Version 5.6.0
 
 ## New features:

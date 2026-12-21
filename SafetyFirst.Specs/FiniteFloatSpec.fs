@@ -193,57 +193,58 @@ let ``checked operators infer their operand types from context`` () =
   let total = [ 1R; 2R; 3R ] |> List.reduce (+!)
   test <@ addOne 2.0 = 3R && addOneTo 2R = 3R && total = 6R @>
 
-[<Test>]
-let ``option operators chain with float precedence`` () =
-  // 6 + 4 / 6 - 1 = 17 / 3, and 2 ** (3 ** 2) = 512
-  let actual = [ 6.0 +? 4.0 /? 6.0 -? 1.0; 1.0 +? 2.0 *? 3.0; 2.0 **? 3.0 **? 2.0 ]
-  test <@ actual = [ Some (ff (6.0 + 4.0 / 6.0 - 1.0)); Some 7R; Some 512R ] @>
+// ? OPERATORS DISABLED UNTIL WE COMMIT TO SHIPPING THEM
+// [<Test>]
+// let ``option operators chain with float precedence`` () =
+  // // 6 + 4 / 6 - 1 = 17 / 3, and 2 ** (3 ** 2) = 512
+  // let actual = [ 6.0 +? 4.0 /? 6.0 -? 1.0; 1.0 +? 2.0 *? 3.0; 2.0 **? 3.0 **? 2.0 ]
+  // test <@ actual = [ Some (ff (6.0 + 4.0 / 6.0 - 1.0)); Some 7R; Some 512R ] @>
 
-[<Test>]
-let ``option operators accept every combination of operand types`` () =
-  let floatOpt : float option = Some 2.0
-  let ffloatOpt : ffloat option = Some 2R
-  let actual =
-    [ 3.0 *? 2.0; 3.0 *? 2R; 3.0 *? floatOpt; 3.0 *? ffloatOpt
-      3R *? 2.0; 3R *? 2R; 3R *? floatOpt; 3R *? ffloatOpt
-      Some 3.0 *? 2.0; Some 3.0 *? 2R; Some 3.0 *? floatOpt; Some 3.0 *? ffloatOpt
-      Some 3R *? 2.0; Some 3R *? 2R; Some 3R *? floatOpt; Some 3R *? ffloatOpt ]
-  test <@ actual = List.replicate 16 (Some 6R) @>
+// [<Test>]
+// let ``option operators accept every combination of operand types`` () =
+  // let floatOpt : float option = Some 2.0
+  // let ffloatOpt : ffloat option = Some 2R
+  // let actual =
+    // [ 3.0 *? 2.0; 3.0 *? 2R; 3.0 *? floatOpt; 3.0 *? ffloatOpt
+      // 3R *? 2.0; 3R *? 2R; 3R *? floatOpt; 3R *? ffloatOpt
+      // Some 3.0 *? 2.0; Some 3.0 *? 2R; Some 3.0 *? floatOpt; Some 3.0 *? ffloatOpt
+      // Some 3R *? 2.0; Some 3R *? 2R; Some 3R *? floatOpt; Some 3R *? ffloatOpt ]
+  // test <@ actual = List.replicate 16 (Some 6R) @>
 
-[<Test>]
-let ``option operators accept value options`` () =
-  let floatVOpt : float voption = ValueSome 2.0
-  let ffloatVOpt : ffloat voption = ValueSome 2R
-  let actual = [ 3.0 *? floatVOpt; ffloatVOpt *? 3R; floatVOpt *? Some 3.0; Some 3R *? ffloatVOpt; floatVOpt *? ffloatVOpt +? 2.0 ]
-  test <@ actual = List.replicate 5 (Some 6R) @>
+// [<Test>]
+// let ``option operators accept value options`` () =
+  // let floatVOpt : float voption = ValueSome 2.0
+  // let ffloatVOpt : ffloat voption = ValueSome 2R
+  // let actual = [ 3.0 *? floatVOpt; ffloatVOpt *? 3R; floatVOpt *? Some 3.0; Some 3R *? ffloatVOpt; floatVOpt *? ffloatVOpt +? 2.0 ]
+  // test <@ actual = List.replicate 5 (Some 6R) @>
 
-[<Test>]
-let ``option operators return None instead of throwing`` () =
-  let actual =
-    [ 1e308 +? 1e308 /? 1.0 -? 3.0
-      1.0 /? 0.0 +? 5.0
-      0.0 /? 0.0
-      -8.0 **? (1.0 / 3.0)
-      0.0 **? -1.0
-      nan +? 1.0
-      1R -? infinity
-      (None: ffloat option) +? 1.0
-      Some nan *? 2R
-      (ValueNone: float voption) +? 1.0
-      2R *? (ValueNone: ffloat voption)
-      ValueSome infinity -? Some 1R ]
-  test <@ actual = List.replicate 12 None @>
+// [<Test>]
+// let ``option operators return None instead of throwing`` () =
+  // let actual =
+    // [ 1e308 +? 1e308 /? 1.0 -? 3.0
+      // 1.0 /? 0.0 +? 5.0
+      // 0.0 /? 0.0
+      // -8.0 **? (1.0 / 3.0)
+      // 0.0 **? -1.0
+      // nan +? 1.0
+      // 1R -? infinity
+      // (None: ffloat option) +? 1.0
+      // Some nan *? 2R
+      // (ValueNone: float voption) +? 1.0
+      // 2R *? (ValueNone: ffloat voption)
+      // ValueSome infinity -? Some 1R ]
+  // test <@ actual = List.replicate 12 None @>
 
-module ValueOptionOperators =
-  open SafetyFirst.Numbers.ValueOptionOperators
+// module ValueOptionOperators =
+  // open SafetyFirst.Numbers.ValueOptionOperators
 
-  [<Test>]
-  let ``value option operators shadow the option operators`` () =
-    // 6 + 4 / 6 - 1 = 17 / 3
-    let actual = [ 6.0 +? 4.0 /? 6.0 -? 1.0; Some 3.0 *? ValueSome 2R; 2R **? 3.0 ]
-    test <@ actual = [ ValueSome (ff (6.0 + 4.0 / 6.0 - 1.0)); ValueSome 6R; ValueSome 8R ] @>
+  // [<Test>]
+  // let ``value option operators shadow the option operators`` () =
+    // // 6 + 4 / 6 - 1 = 17 / 3
+    // let actual = [ 6.0 +? 4.0 /? 6.0 -? 1.0; Some 3.0 *? ValueSome 2R; 2R **? 3.0 ]
+    // test <@ actual = [ ValueSome (ff (6.0 + 4.0 / 6.0 - 1.0)); ValueSome 6R; ValueSome 8R ] @>
 
-  [<Test>]
-  let ``value option operators return ValueNone instead of throwing`` () =
-    let actual = [ 1e308 +? 1e308 -? 3.0; 1.0 /? 0.0; nan *? 2R; (None: ffloat option) -? 1.0; (ValueNone: float voption) **? 2.0 ]
-    test <@ actual = List.replicate 5 ValueNone @>
+  // [<Test>]
+  // let ``value option operators return ValueNone instead of throwing`` () =
+    // let actual = [ 1e308 +? 1e308 -? 3.0; 1.0 /? 0.0; nan *? 2R; (None: ffloat option) -? 1.0; (ValueNone: float voption) **? 2.0 ]
+    // test <@ actual = List.replicate 5 ValueNone @>
