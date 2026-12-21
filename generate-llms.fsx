@@ -18,9 +18,15 @@ type Declaration = { Module : string; AutoOpen : bool; Name : string }
 
 let indentOf (line : string) = line.Length - line.TrimStart().Length
 
-let isAnnotation (line : string) =
-  let t = line.TrimStart ()
-  t.StartsWith "///" || t.StartsWith "[<"
+/// Drops the doc comments and attributes before a declaration.  THE COMPILER WRAPS LONG ATTRIBUTES ONTO SEVERAL LINES.
+let rec skipAnnotations (inAttribute : bool) (lines : string list) =
+  match lines with
+  | [] -> []
+  | line :: rest ->
+    let t = line.Trim ()
+    if inAttribute || t.StartsWith "[<" then skipAnnotations (not (t.EndsWith ">]")) rest
+    elif t.StartsWith "///" then skipAnnotations false rest
+    else lines
 
 /// Splits on blank lines; the compiler separates every declaration with one.
 let blocks (lines : string list) =
@@ -42,7 +48,7 @@ let qualifiedName (scopes : ModuleScope list) =
 /// Folds over blocks, tracking the enclosing modules by indentation.
 let declarations (lines : string list) =
   let step (scopes : ModuleScope list, found : Declaration list) (block : string list) =
-    match block |> List.skipWhile isAnnotation with
+    match block |> skipAnnotations false with
     | [] -> scopes, found
     | head :: _ ->
       let inScope = scopes |> List.filter (fun s -> s.Indent < indentOf head)
@@ -56,7 +62,7 @@ let declarations (lines : string list) =
         let scope =
           { Indent = (if nested then m.Groups.[1].Length else -1)
             Name = m.Groups.[3].Value
-            Hidden = m.Groups.[2].Success
+            Hidden = m.Groups.[2].Success || block |> List.exists (fun l -> l.Contains "EditorBrowsable")
             AutoOpen = block |> List.exists (fun l -> l.Contains "[<AutoOpen>]") }
         // A TOP-LEVEL `module A.B` (NO '=') REPLACES THE SCOPE INSTEAD OF NESTING.
         (if nested then scope :: inScope else [ scope ]), found
@@ -64,6 +70,7 @@ let declarations (lines : string list) =
         let modifiers = v.Groups.[2].Value
         let hidden =
           modifiers.Contains "private" || modifiers.Contains "internal" || inScope |> List.exists (fun s -> s.Hidden)
+          || block |> List.exists (fun l -> l.Contains "System.Obsolete")
         let decl =
           { Module = qualifiedName inScope
             AutoOpen = inScope |> List.tryHead |> Option.exists (fun s -> s.AutoOpen)

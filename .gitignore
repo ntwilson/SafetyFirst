@@ -10,7 +10,7 @@
 *.sln.docstates
 global.json
 .claude/
-.fsix_history
+**/.fsix_history
 .zed/
 
 # User-specific files (MonoDevelop/Xamarin Studio)
